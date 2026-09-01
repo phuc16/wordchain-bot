@@ -28,6 +28,7 @@ func NewClient(token, guildID string, manager *wordchain.Manager) (*Client, erro
 
 	c := &Client{session: session, guildID: guildID, manager: manager}
 	session.AddHandler(c.onInteractionCreate)
+	session.AddHandler(c.onMessageCreate)
 
 	return c, nil
 }
