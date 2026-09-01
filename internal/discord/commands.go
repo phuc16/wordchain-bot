@@ -38,30 +38,6 @@ var wordchainCommand = &discordgo.ApplicationCommand{
 	},
 }
 
-func (c *Client) onMessageCreate(s *discordgo.Session, m *discordgo.MessageCreate) {
-	if m.Author.Bot {
-		return
-	}
-	if !c.manager.HasActiveGame(m.ChannelID) {
-		return
-	}
-
-	result, err := c.manager.Submit(m.ChannelID, m.Author.ID, m.Content)
-	if err != nil {
-		return
-	}
-
-	if result.Accepted {
-		_ = s.MessageReactionAdd(m.ChannelID, m.ID, "✅")
-		return
-	}
-
-	_ = s.MessageReactionAdd(m.ChannelID, m.ID, "❌")
-	if result.Reason != "" {
-		_, _ = s.ChannelMessageSend(m.ChannelID, result.Reason)
-	}
-}
-
 func (c *Client) onInteractionCreate(s *discordgo.Session, i *discordgo.InteractionCreate) {
 	if i.Type != discordgo.InteractionApplicationCommand {
 		return
