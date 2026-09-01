@@ -1,0 +1,149 @@
+# Word Chain Discord Bot — Design Spec
+
+Date: 2026-09-01
+Status: Approved
+
+## Summary
+
+A new Discord bot, `wordchain-bot`, whose first feature is a "nối từ" (word chain)
+game supporting Vietnamese (2-syllable compound-word chaining) and English
+(letter chaining). Built in Go with `discordgo`, following the same
+`cmd/internal/pkg` project layout as the other bots in this workspace
+(`VCG-super-bot`, `discord-hook`, `stream-notify-bot`), and deployed the same
+way (Docker image run under supervisord in the `all-in-one` container).
+
+This is a new, standalone project — not a feature added to `VCG-super-bot`.
+
+## Goals
+
+- Play a word-chain game in any Discord text channel, in Vietnamese or English.
+- Casual, low-friction play: once a game is running, players just type normal
+  messages — no slash command needed per word.
+- Keep v1 lean: no persistent storage, no scoring/leaderboard system, no
+  multi-language mixed games. Those are explicitly out of scope for v1.
+
+## Non-goals (v1)
+
+- Persisting game state or history across bot restarts.
+- Point/score systems or cross-session leaderboards.
+- Strict turn-order enforcement / player join lists.
+- Prefix/fuzzy dictionary search (e.g. autocomplete, "did you mean").
+
+## Architecture
+
+```
+wordchain-bot/
+├── cmd/bot/main.go           # wiring: load config, load dictionaries, start discordgo session
+├── internal/
+│   ├── config/                # env vars (DISCORD_TOKEN, LOG_LEVEL, ...)
+│   ├── dictionary/             # loads/holds VI + EN wordlists, exposes lookup + random-word
+│   ├── wordchain/               # pure game engine — no discordgo import at all
+│   │   ├── game.go             # Game struct: language, chain, usedWords, lastPlayerID, contributions
+│   │   ├── manager.go          # map[channelID]*Game guarded by sync.Mutex
+│   │   └── engine.go           # validation rules (syllable/letter match, no-repeat, no-same-player-twice)
+│   └── discord/                # adapter: slash commands + MessageCreate handler, calls into wordchain
+├── data/
+│   ├── words_vi.txt            # 2-syllable Vietnamese compound words
+│   └── words_en.txt            # English word list
+├── Dockerfile, Makefile, go.mod, README.md
+```
+
+**Why this split:** the game rules (what counts as a valid next word) are the
+part with real logic and edge cases, worth unit-testing in isolation without a
+live Discord session. `internal/discord` stays a thin adapter: parse event →
+call engine → format reply. This mirrors the `internal/<domain>` isolation
+pattern already used across the sibling bots.
+
+**Concurrency model:** a single `Manager` in `internal/wordchain` holds
+`map[channelID]*Game` behind a `sync.Mutex`. Each incoming message or slash
+command locks, mutates, unlocks. No goroutine-per-game — unnecessary at this
+scale (one Discord gateway connection, sequential-ish message volume).
+
+**Memory footprint:** dictionaries are loaded once at startup into
+`map[string]struct{}` for O(1) exact lookup (no trie needed — no prefix
+search is required, only exact-match validation and random-word seeding).
+Estimated footprint: ~10–40 MB total for both wordlists combined, negligible
+next to other services in the `all-in-one` container. Per-channel game state
+is a handful of KB even with many concurrent games.
+
+## Commands
+
+| Command | Description |
+|---|---|
+| `/wordchain start language:<vi\|en>` | Starts a game in the current channel. Fails if one is already active. Seeds a random word from the chosen dictionary and posts it. |
+| `/wordchain stop` | Ends the active game in the current channel. Posts a summary: final chain length, chain preview, per-player contribution counts. Clears channel state. |
+
+## Game Rules
+
+Once a game is active in a channel, every non-bot message in that channel is
+treated as a word submission (unless it's empty / embeds-or-attachment-only
+with no text). Submissions are normalized (trim, lowercase, collapse
+whitespace; diacritics are stripped only for comparison, never for storage or
+display) and validated in this order:
+
+1. **Same player twice in a row** → rejected. The player who submitted the
+   previous word cannot submit the next one; someone else must go in between.
+2. **Chain match**:
+   - Vietnamese: the first syllable of the submission must equal the last
+     syllable of the previous chain word (e.g. `con mèo` → `mèo béo`).
+   - English: the first letter of the submission must equal the last letter
+     of the previous chain word.
+3. **Already used** in this game's chain → rejected.
+4. **Dictionary membership** — the submission must be a real word/compound in
+   the loaded wordlist for the game's language → rejected if not found.
+
+On success: append to chain, mark used, update `lastPlayerID`, increment that
+player's contribution count, react ✅.
+
+On failure: react ❌ and reply with the specific reason (e.g. "❌ Từ đã dùng
+rồi", "❌ Phải bắt đầu bằng \"mèo\"", "❌ Không tìm thấy trong từ điển", "❌ Đợi
+người khác nối trước đã") — this teaches players the rule instead of leaving
+them guessing. A rejected word does **not** break or reset the chain; the
+previous word remains the one to chain from.
+
+## Data Flow
+
+1. Discord gateway → `discord.onMessageCreate(session, msg)`.
+2. Adapter checks `manager.HasActiveGame(channelID)`; no-op if none.
+3. Adapter normalizes text, calls `wordchain.Engine.Submit(game, userID, text)`
+   → returns `(ok bool, reason string)`.
+4. Adapter reacts ✅/❌ and, on failure, replies with the reason.
+5. Slash commands (`/wordchain start|stop`) go through the same `Manager`,
+   guarded by the same per-channel mutex, so a racing message and
+   `/wordchain stop` can't corrupt state.
+
+## Error Handling
+
+- **Dictionary load failure at startup** → log fatal, exit. Fail fast rather
+  than run with a broken/empty wordlist.
+- **Empty / non-text messages** → ignored, not treated as a submission attempt.
+- **Concurrent `/wordchain start`** → mutex serializes; second caller is told
+  a game is already active.
+- **Bot restart mid-game** → accepted data loss for v1 (in-memory only, no
+  persistence). The channel's game silently disappears; subsequent messages
+  are ignored until `/wordchain start` is run again. This limitation will be
+  documented in the README.
+- **Discord API errors** (rate limits, missing permissions) on reacting/
+  replying → logged, handler continues without crashing.
+
+## Testing
+
+- `internal/wordchain`: table-driven unit tests — valid chain continuation
+  (VI syllable + EN letter), rejected repeat word, rejected same-player-twice,
+  rejected non-dictionary word, rejected wrong-starting-syllable/letter,
+  case/diacritic-insensitive matching, stop-game summary correctness (chain
+  length, per-player counts).
+- `internal/dictionary`: load success/failure, lookup, random-word seeding
+  (deterministic via injected rand source for tests).
+- `internal/discord`: thin adapter, covered lightly with discordgo struct
+  fixtures where feasible; primarily verified via manual smoke testing since
+  discordgo isn't easily mockable end-to-end.
+- Manual smoke test before merge: run the bot against a real Discord test
+  server, play a short VI game and a short EN game end-to-end, including at
+  least one rejected submission of each rule type.
+
+## Open Questions / Future Work (explicitly deferred)
+
+- Persisting game state across restarts (e.g. JSON snapshot on SIGTERM).
+- Point/score system and leaderboards.
+- Strict turn-order mode as an alternative to free-for-all.
