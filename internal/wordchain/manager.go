@@ -1,4 +1,3 @@
-// internal/wordchain/manager.go
 package wordchain
 
 import (

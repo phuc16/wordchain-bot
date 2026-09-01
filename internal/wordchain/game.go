@@ -1,4 +1,3 @@
-// internal/wordchain/game.go
 package wordchain
 
 import "github.com/phuc16/wordchain-bot/internal/textnorm"

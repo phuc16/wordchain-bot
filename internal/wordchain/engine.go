@@ -1,4 +1,3 @@
-// internal/wordchain/engine.go
 package wordchain
 
 import (
@@ -21,7 +20,7 @@ type SubmitResult struct {
 func Submit(g *Game, dict *dictionary.Dictionary, userID, raw string) SubmitResult {
 	trimmed := textnorm.NormalizeSpacing(raw)
 
-	if g.LastPlayerID != "" && g.LastPlayerID == userID {
+	if g.LastPlayerID == userID {
 		return SubmitResult{Accepted: false, Reason: "❌ Bạn vừa nối rồi, hãy đợi người khác nối tiếp."}
 	}
 

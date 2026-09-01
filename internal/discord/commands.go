@@ -1,10 +1,12 @@
-// internal/discord/commands.go
 package discord
 
 import (
+	"errors"
 	"fmt"
+	"strings"
 
 	"github.com/bwmarrin/discordgo"
+	"github.com/rs/zerolog/log"
 
 	"github.com/phuc16/wordchain-bot/internal/wordchain"
 )
@@ -56,6 +58,10 @@ func (c *Client) onInteractionCreate(s *discordgo.Session, i *discordgo.Interact
 }
 
 func (c *Client) handleStart(s *discordgo.Session, i *discordgo.InteractionCreate, sub *discordgo.ApplicationCommandInteractionDataOption) {
+	if len(sub.Options) == 0 {
+		respond(s, i, "❌ Thiếu tham số ngôn ngữ.")
+		return
+	}
 	lang := wordchain.Language(sub.Options[0].StringValue())
 
 	game, err := c.manager.StartGame(i.ChannelID, lang)
@@ -74,24 +80,31 @@ func (c *Client) handleStop(s *discordgo.Session, i *discordgo.InteractionCreate
 		return
 	}
 
+	var contributors strings.Builder
+	for userID, count := range summary.Contributions {
+		fmt.Fprintf(&contributors, "\n- <@%s>: %d từ", userID, count)
+	}
+
 	respond(s, i, fmt.Sprintf(
-		"🏁 Ván nối từ kết thúc!\nSố từ đã nối: **%d**\nSố người chơi: **%d**",
-		summary.ChainLength, len(summary.Contributions),
+		"🏁 Ván nối từ kết thúc!\nChuỗi từ: %s\nSố từ đã nối: **%d**\nSố người chơi: **%d**%s",
+		strings.Join(summary.Chain, " → "), summary.ChainLength, len(summary.Contributions), contributors.String(),
 	))
 }
 
 func respond(s *discordgo.Session, i *discordgo.InteractionCreate, content string) {
-	_ = s.InteractionRespond(i.Interaction, &discordgo.InteractionResponse{
+	if err := s.InteractionRespond(i.Interaction, &discordgo.InteractionResponse{
 		Type: discordgo.InteractionResponseChannelMessageWithSource,
 		Data: &discordgo.InteractionResponseData{Content: content},
-	})
+	}); err != nil {
+		log.Error().Err(err).Str("channel_id", i.ChannelID).Msg("failed to respond to interaction")
+	}
 }
 
 func startErrorMessage(err error) string {
-	if err == wordchain.ErrGameAlreadyActive {
+	if errors.Is(err, wordchain.ErrGameAlreadyActive) {
 		return "Đã có ván nối từ đang diễn ra trong kênh này."
 	}
-	return err.Error()
+	return "Đã có lỗi xảy ra, vui lòng thử lại."
 }
 
 func langLabel(lang wordchain.Language) string {

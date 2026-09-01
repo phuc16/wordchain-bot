@@ -9,6 +9,8 @@ import (
 	"golang.org/x/text/unicode/norm"
 )
 
+var diacriticStripper = transform.Chain(norm.NFD, runes.Remove(runes.In(unicode.Mn)), norm.NFC)
+
 // NormalizeSpacing lowercases s and collapses/trims whitespace. It does not
 // touch diacritics — the result is still safe to use for display.
 func NormalizeSpacing(s string) string {
@@ -20,8 +22,7 @@ func NormalizeSpacing(s string) string {
 // marks) from s. Intended for comparison purposes only — never use the
 // result for display or storage.
 func StripDiacritics(s string) string {
-	t := transform.Chain(norm.NFD, runes.Remove(runes.In(unicode.Mn)), norm.NFC)
-	result, _, err := transform.String(t, s)
+	result, _, err := transform.String(diacriticStripper, s)
 	if err != nil {
 		return s
 	}

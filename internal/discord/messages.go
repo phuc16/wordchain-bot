@@ -1,7 +1,7 @@
-// internal/discord/messages.go
 package discord
 
 import (
+	"errors"
 	"strings"
 
 	"github.com/bwmarrin/discordgo"
@@ -23,7 +23,7 @@ func (c *Client) onMessageCreate(s *discordgo.Session, m *discordgo.MessageCreat
 
 	result, err := c.manager.Submit(m.ChannelID, m.Author.ID, m.Content)
 	if err != nil {
-		if err != wordchain.ErrNoActiveGame {
+		if !errors.Is(err, wordchain.ErrNoActiveGame) {
 			log.Error().Err(err).Str("channel_id", m.ChannelID).Msg("submit failed")
 		}
 		return

@@ -141,6 +141,96 @@ func TestSubmit_EN_WrongStartingLetter(t *testing.T) {
 	}
 }
 
+func TestSubmit_RejectionReasons(t *testing.T) {
+	t.Run("same player", func(t *testing.T) {
+		dict := fixtureDict(t, "con mèo", "mèo béo")
+		g := NewGame("chan-1", LanguageVI, "con mèo")
+
+		first := Submit(g, dict, "user-a", "mèo béo")
+		if !first.Accepted {
+			t.Fatalf("setup: expected first submit accepted, got %s", first.Reason)
+		}
+
+		result := Submit(g, dict, "user-a", "béo bụng")
+
+		want := "❌ Bạn vừa nối rồi, hãy đợi người khác nối tiếp."
+		if result.Reason != want {
+			t.Errorf("Reason = %q, want %q", result.Reason, want)
+		}
+	})
+
+	t.Run("wrong syllable", func(t *testing.T) {
+		dict := fixtureDict(t, "con mèo", "béo bụng")
+		g := NewGame("chan-1", LanguageVI, "con mèo")
+
+		result := Submit(g, dict, "user-a", "béo bụng")
+
+		want := "❌ Từ phải bắt đầu bằng \"meo\"."
+		if result.Reason != want {
+			t.Errorf("Reason = %q, want %q", result.Reason, want)
+		}
+	})
+
+	t.Run("already used", func(t *testing.T) {
+		dict := fixtureDict(t, "con mèo", "mèo béo", "béo mèo")
+		g := NewGame("chan-1", LanguageVI, "con mèo")
+
+		first := Submit(g, dict, "user-a", "mèo béo")
+		if !first.Accepted {
+			t.Fatalf("setup: expected first submit accepted, got %s", first.Reason)
+		}
+		second := Submit(g, dict, "user-b", "béo mèo")
+		if !second.Accepted {
+			t.Fatalf("setup: expected second submit accepted, got %s", second.Reason)
+		}
+
+		// "mèo béo" is syllable-valid here (prev "béo mèo" ends in "meo",
+		// which matches "mèo béo"'s starting syllable) but was already used.
+		result := Submit(g, dict, "user-a", "mèo béo")
+
+		want := "❌ Từ này đã được dùng trong ván này rồi."
+		if result.Reason != want {
+			t.Errorf("Reason = %q, want %q", result.Reason, want)
+		}
+	})
+
+	t.Run("not in dictionary", func(t *testing.T) {
+		dict := fixtureDict(t, "con mèo")
+		g := NewGame("chan-1", LanguageVI, "con mèo")
+
+		result := Submit(g, dict, "user-a", "mèo hoang")
+
+		want := "❌ Không tìm thấy từ này trong từ điển."
+		if result.Reason != want {
+			t.Errorf("Reason = %q, want %q", result.Reason, want)
+		}
+	})
+}
+
+func TestSubmit_RulePrecedence_SamePlayerBeforeOtherRules(t *testing.T) {
+	dict := fixtureDict(t, "con mèo", "mèo béo")
+	g := NewGame("chan-1", LanguageVI, "con mèo")
+
+	first := Submit(g, dict, "user-a", "mèo béo")
+	if !first.Accepted {
+		t.Fatalf("setup: expected first submit accepted, got %s", first.Reason)
+	}
+
+	// user-a submits again, immediately after their own turn: the word is
+	// already used AND has the wrong starting syllable (prev chain word is
+	// now "mèo béo", whose last syllable is "béo", but the candidate starts
+	// with "mèo"). The same-player rule must win since it's checked first.
+	result := Submit(g, dict, "user-a", "mèo béo")
+
+	if result.Accepted {
+		t.Fatal("expected rejection")
+	}
+	want := "❌ Bạn vừa nối rồi, hãy đợi người khác nối tiếp."
+	if result.Reason != want {
+		t.Errorf("Reason = %q, want %q (same-player rule should take precedence)", result.Reason, want)
+	}
+}
+
 func TestGame_Summary(t *testing.T) {
 	dict := fixtureDict(t, "con mèo", "mèo béo", "béo bụng")
 	g := NewGame("chan-1", LanguageVI, "con mèo")

@@ -1,4 +1,3 @@
-// internal/discord/client.go
 package discord
 
 import (
