@@ -3,6 +3,7 @@ package discord
 import (
 	"errors"
 	"fmt"
+	"sort"
 	"strings"
 
 	"github.com/bwmarrin/discordgo"
@@ -80,14 +81,34 @@ func (c *Client) handleStop(s *discordgo.Session, i *discordgo.InteractionCreate
 		return
 	}
 
-	var contributors strings.Builder
+	type contributorCount struct {
+		userID string
+		count  int
+	}
+	contributorList := make([]contributorCount, 0, len(summary.Contributions))
 	for userID, count := range summary.Contributions {
-		fmt.Fprintf(&contributors, "\n- <@%s>: %d từ", userID, count)
+		contributorList = append(contributorList, contributorCount{userID, count})
+	}
+	sort.Slice(contributorList, func(i, j int) bool {
+		if contributorList[i].count != contributorList[j].count {
+			return contributorList[i].count > contributorList[j].count
+		}
+		return contributorList[i].userID < contributorList[j].userID
+	})
+
+	var contributors strings.Builder
+	for _, c := range contributorList {
+		fmt.Fprintf(&contributors, "\n- <@%s>: %d từ", c.userID, c.count)
+	}
+
+	chainPreview := summary.Chain
+	if len(chainPreview) > 15 {
+		chainPreview = append([]string{"…"}, chainPreview[len(chainPreview)-15:]...)
 	}
 
 	respond(s, i, fmt.Sprintf(
 		"🏁 Ván nối từ kết thúc!\nChuỗi từ: %s\nSố từ đã nối: **%d**\nSố người chơi: **%d**%s",
-		strings.Join(summary.Chain, " → "), summary.ChainLength, len(summary.Contributions), contributors.String(),
+		strings.Join(chainPreview, " → "), summary.ChainLength, len(summary.Contributions), contributors.String(),
 	))
 }
 
