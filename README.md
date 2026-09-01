@@ -24,7 +24,7 @@ Bot Discord chơi trò nối từ (tiếng Việt và tiếng Anh).
 
 ### Yêu cầu
 
-- Go 1.24+
+- Go 1.23+
 - Discord Bot Token (bật **Message Content Intent** trong Developer Portal)
 
 ### Cấu hình
