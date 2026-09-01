@@ -1,3 +1,3 @@
 module github.com/phuc16/wordchain-bot
 
-go 1.26.5
+go 1.23
