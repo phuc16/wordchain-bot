@@ -2,24 +2,83 @@
 
 Bot Discord chơi trò nối từ (tiếng Việt và tiếng Anh).
 
+## Tính năng
+
+- `/wordchain start language:<vi|en>` — Bắt đầu ván nối từ mới trong kênh này.
+- `/wordchain stop` — Kết thúc ván, hiển thị tóm tắt (số từ đã nối, số người chơi).
+- Chơi tự do: khi ván đang diễn ra, chỉ cần nhắn tin bình thường trong kênh —
+  bot sẽ thả ✅/❌ và giải thích lý do nếu từ không hợp lệ.
+
+## Luật chơi
+
+- **Tiếng Việt**: mỗi từ gồm đúng 2 âm tiết; âm tiết đầu của từ mới phải
+  trùng với âm tiết cuối của từ trước đó (vd: `con mèo` → `mèo béo`).
+- **English**: chữ cái đầu của từ mới phải trùng với chữ cái cuối của từ
+  trước đó (e.g. `apple` → `elephant`).
+- Từ đã dùng trong ván không được dùng lại.
+- Người chơi không được nối 2 lần liên tiếp — phải có người khác nối giữa
+  chừng.
+- Từ phải có trong từ điển đã nạp (`data/words_vi.txt` / `data/words_en.txt`).
+
 ## Setup
 
-See `.env.example` for required/optional configuration. Copy it to `.env`
-and fill in `DISCORD_TOKEN` at minimum.
+### Yêu cầu
+
+- Go 1.24+
+- Discord Bot Token (bật **Message Content Intent** trong Developer Portal)
+
+### Cấu hình
 
 ```bash
 cp .env.example .env
+```
+
+Điền `DISCORD_TOKEN` (bắt buộc). Điền `DISCORD_GUILD_ID` nếu muốn slash
+command đăng ký ngay lập tức cho 1 server thay vì đợi global propagation
+(có thể mất tới 1 giờ).
+
+Xem toàn bộ biến môi trường trong `.env.example`.
+
+### Chạy
+
+**Development:**
+
+```bash
 go run ./cmd/bot
 ```
 
-## Commands
+**Build binary:**
 
-| Command | Description |
-|---|---|
-| `/wordchain start language:<vi\|en>` | Bắt đầu ván nối từ mới trong kênh này |
-| `/wordchain stop` | Kết thúc ván nối từ, hiển thị tóm tắt |
+```bash
+make build
+./bin/wordchain-bot
+```
 
-## Known limitations (v1)
+**Docker:**
 
-- Game state is in-memory only — restarting the bot ends any active games.
-- No persistent scores/leaderboard.
+```bash
+make docker
+docker run --env-file .env wordchain-bot
+```
+
+## Cấu trúc project
+
+```
+.
+├── cmd/bot/              # Entry point
+├── internal/
+│   ├── config/           # Cấu hình từ biến môi trường
+│   ├── textnorm/         # Chuẩn hoá/so khớp chuỗi (bỏ dấu, tách âm tiết)
+│   ├── dictionary/       # Nạp và tra cứu từ điển VI/EN
+│   ├── wordchain/        # Logic game (state + luật chơi), không phụ thuộc Discord
+│   └── discord/          # Slash command + xử lý tin nhắn
+└── data/                 # Từ điển VI/EN (mỗi dòng 1 từ)
+```
+
+## Giới hạn hiện tại (v1)
+
+- Trạng thái ván chơi chỉ lưu trong bộ nhớ — restart bot sẽ làm mất ván
+  đang diễn ra.
+- Chưa có điểm số/leaderboard lâu dài.
+- Chưa hỗ trợ chế độ chơi theo lượt nghiêm ngặt (hiện tại là chơi tự do,
+  ai cũng có thể nối bất cứ lúc nào).
