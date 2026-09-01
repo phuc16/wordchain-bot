@@ -60,21 +60,6 @@ a xan
 a xing
 a xít
 a yun
-a-di-đà phật
-a-lê hấp
-a-mi-nô a-xít
-a-rập học
-a-xê-ti-len lỏng
-a-xít a-min
-a-xít a-sco-bic
-a-xít a-xê-tic
-a-xít béo
-a-xít các-bon-nic
-a-xít clo-hi-đríc
-a-xít đường
-a-xít lác-tíc
-a-xít sun-fu-ric
-â, â
 ặc ặc
 ác bá
 ác báo
@@ -122,7 +107,6 @@ a-xít sun-fu-ric
 ắc ứ
 ác vàng
 ác ý
-ắc-coóc đê-ông
 ạch đụi
 ách tắc
 ách vận
@@ -347,8 +331,6 @@ am váp
 âm vực
 ẩm xì
 ẩm xìu
-am-pe giờ
-am-pe kế
 ampe kế
 ampere kế
 ân ái
@@ -841,19 +823,12 @@ ao ảo
 ào ào
 ào ạt
 áo bả
-áo ba-đờ-xuy
-áo bành-tô
 áo bao
 áo bào
 áo bay
 áo bìa
-áo blu-dơ
-áo blu-dông
 áo bó
 áo bò
-áo bờ-lu
-áo bơ-lu-dông
-áo bờ-lu-dông
 áo bông
 áo cánh
 ảo cảnh
@@ -876,8 +851,6 @@ ao chuôm
 áo đơn
 áo gai
 áo gấm
-áo gi-lê
-áo gia-két
 ảo giác
 áo giáp
 áo gió
@@ -891,7 +864,6 @@ ao hồ
 áo khách
 áo khỉ
 áo khoác
-áo ki-mô-nô
 áo lá
 áo lặn
 áo lạnh
@@ -900,9 +872,7 @@ ao hồ
 áo lông
 áo lót
 áo lương
-áo măng-tô
 áo mão
-áo may-ô
 áo mớ
 áo mồi
 ảo mộng
@@ -922,7 +892,6 @@ ao hồ
 áo rét
 áo rộng
 áo sô
-áo sơ-mi
 áo tắm
 áo tang
 áo tế
@@ -931,7 +900,6 @@ ao hồ
 áo thun
 áo thùng
 áo thụng
-áo ti-cô
 áo tơi
 áo tơì
 áo trào
@@ -942,13 +910,10 @@ ao tù
 ao ước
 áo vàng
 áo vét
-áo vét-tông
 ảo vọng
 áo xanh
 áo xiêm
-áo xmô-kinh
 áo xống
-áo xpen-xe
 âởu triệu
 áp bách
 ấp bóng
@@ -991,7 +956,6 @@ ao ước
 ắt là
 át lát
 ất ơ
-át pi-rin
 au au
 âu ca
 âu cánh
@@ -1117,7 +1081,6 @@ ba kỳ
 ba la
 ba lá
 bả lả
-bà la-sát
 ba lai
 bà lão
 ba láp
@@ -1227,8 +1190,6 @@ bã xoã
 bã xõa
 ba xuân
 bá xuyên
-ba-trui, ba-tui
-ba-xí ba-tú
 bạc ác
 bác ái
 bắc an
@@ -2043,7 +2004,6 @@ bảng vàng
 băng video
 băng xăng
 băng xích
-băng-giô an-tô
 bành bạch
 bánh bàng
 bành bạnh
@@ -2052,10 +2012,8 @@ bảnh bao
 bánh bẻ
 bánh bèo
 bánh bìa
-bánh bích-qui
 bánh bò
 bánh bỏng
-bánh ca-vát
 bánh canh
 bánh cắt
 bánh chả
@@ -2077,7 +2035,6 @@ bánh dự
 bánh dừa
 bánh đúc
 bánh ếch
-bánh ga-tô
 bánh gai
 bánh giầy
 bánh gio
@@ -2176,7 +2133,6 @@ bào bọt
 bão bùng
 bảo cái
 báo cáo
-bao cao-su
 bao cấp
 bão cát
 bao chầy
@@ -2508,7 +2464,6 @@ bất lão
 bắt lấy
 bắt lẽ
 bắt lính
-bật lò-xo
 bắt lỗi
 bắt lời
 bất lợi
@@ -2560,7 +2515,6 @@ bất nhược
 bắt nợ
 bắt nọc
 bắt nọn
-bát ô-tô
 bất ổn
 bát phẩm
 bất phân
@@ -2725,7 +2679,6 @@ bay lượn
 bay màu
 bay mùi
 bảy mươi
-bậy nà!
 bấy nay
 bay nhảy
 bấy nhấy
@@ -2916,7 +2869,6 @@ bên nớ
 bên nợ
 bên nội
 bến nước
-bến ô-tô
 bến phà
 bến quan
 bén rễ
@@ -2993,7 +2945,6 @@ béo múp
 béo nân
 béo ngấy
 béo ngậy
-bèo nhật-bản
 bèo nhèo
 béo nịch
 béo núc
@@ -3033,7 +2984,6 @@ bét nhè
 bét nhèm
 bét ra
 bét tĩ
-bệt xà-lù
 bệu bạo
 bêu bêu
 bều bệu
@@ -4029,7 +3979,6 @@ bởi chưng
 bội chung
 bòi chuông
 bới chuyện
-bơi cơ-rôn
 bồi đắp
 bởi đâu
 bôi đen
@@ -4139,7 +4088,6 @@ bom h
 bơm hút
 bom lửa
 bơm máy
-bom na-pan
 bom phóng
 bợm rượu
 bom thư
@@ -4213,7 +4161,6 @@ bón xén
 bỏn xẻn
 bón xới
 bôn xu
-bôn-sê-vích hóa
 bóng ác
 bồng an
 bông bạc
@@ -4338,7 +4285,6 @@ bông vang
 bóng vía
 bong vụ
 bông xơ
-boóc ba-ga
 boong boong
 boong ke
 bóp bép
@@ -4412,7 +4358,6 @@ bột xoa
 bột xương
 bột xuyên
 bromua bạc
-bru-vân kiều
 bụ bẫm
 bư bứ
 bứ bự
@@ -4801,7 +4746,6 @@ bưu tá
 bưu thiếp
 bửu vật
 bưu vụ
-c, c
 cá bạc
 cà bát
 cá bẹ
@@ -5068,11 +5012,8 @@ ca vũ
 cá vụn
 cà vung
 cá vược
-cá xác-đin
 cà xóc
 ca xướng
-cà-phê sữa
-cà-phê vối
 các bà
 cặc bần
 các bin
@@ -5089,8 +5030,6 @@ các ông
 các sơn
 các tông
 các vị
-các-bua hi-đrô
-các-tông chun
 cách âm
 cách bi
 cách biệt
@@ -5279,7 +5218,6 @@ cắm đất
 cắm đầu
 cầm đầu
 cảm đề
-câm đi!
 cấm địa
 cấm điện
 cẩm điền
@@ -5721,7 +5659,6 @@ căng thẳng
 căng tin
 cảng vụ
 căng xác
-càng... càng
 cảnh báo
 cạnh bên
 cánh bèo
@@ -6974,8 +6911,6 @@ chào mời
 chào mừng
 chao ôi
 chào ồi
-chao ôi!
-chao ơi!
 cháo quẩy
 chạo rạo
 cháo rau
@@ -7432,7 +7367,6 @@ chép chép
 chép miệng
 chép tay
 chết cha
-chết cha!
 chết chém
 chết chết
 chết chẹt
@@ -7477,7 +7411,6 @@ chết nỗi
 chết non
 chết oan
 chết rấp
-chết rồi!
 chết rũ
 chết sớm
 chết sống
@@ -8125,7 +8058,6 @@ chịu trận
 chịu trống
 cho ăn
 chó bể
-chó béc-giê
 chó biển
 cho biết
 cho bõ
@@ -9026,7 +8958,6 @@ chụp giật
 chụp giựt
 chụp hình
 chụp mũ
-chụp x-quang
 chút chi
 chút chít
 chụt chịt
@@ -9616,7 +9547,6 @@ cổ xúy
 có ý
 cố ý
 cơ yếu
-cô-đê in
 cốc biển
 cóc bùn
 cóc cách
@@ -9791,7 +9721,6 @@ con buôn
 con cả
 con cái
 cồn cào
-cồn cát-xê
 con chạch
 con chàng
 con cháu
@@ -10161,8 +10090,6 @@ công xá
 công xã
 công xảo
 công xưởng
-công-xinh tô-tan
-coóc ti-dôn
 cọp giấy
 cóp nhặt
 cóp nhóp
@@ -10187,7 +10114,6 @@ cốt học
 cót két
 cọt kẹt
 cốt khí
-cột ki-lô-mét
 cột lái
 cốt liệu
 cốt lõi
@@ -10297,8 +10223,6 @@ cu lít
 cụ lớn
 cu lửa
 cu luồng
-cư m'gar
-cư m'ta
 cự mã
 củ mài
 củ mật
@@ -11049,10 +10973,7 @@ cứu viện
 cứu vong
 cứu vớt
 cứu xét
-d, d
-đ, đ
 đa âm
-đá ba-lát
 đá balat
 đá bảng
 đa bào
@@ -11167,7 +11088,6 @@ da lộn
 da lông
 đá lửa
 da lươn
-đá mác-ma
 đá macma
 đá mài
 dã man
@@ -11509,7 +11429,6 @@ dài nhẵng
 đại quan
 đại quân
 đại quát
-đài ra-đa
 đái rắt
 dãi rớt
 đai rừng
@@ -11575,7 +11494,6 @@ dại trai
 đại ý
 dải yếm
 đại yến
-dại3 (bệnh)
 đầm ấm
 dăm ba
 đám bạc
@@ -11717,7 +11635,6 @@ dặm xanh
 dăm xem
 dám xin
 dâm yêu
-đàn ắc-coóc
 đan âm
 đàn anh
 đàn áp
@@ -11866,13 +11783,11 @@ dãn nở
 đàn ông
 đàn ống
 đàn oóc
-đàn oóc-gan
 đàn phách
 dân phố
 dân phong
 dân phòng
 dân phu
-đàn pi-a-nô
 dân quân
 dàn quay
 dân quê
@@ -11913,7 +11828,6 @@ dẫn thủy
 dẫn tiến
 dân tình
 đàn tính
-đàn tơ-rưng
 dân tộc
 dàn trải
 dàn trận
@@ -12310,7 +12224,6 @@ danh văn
 đánh vật
 đánh vảy
 đành vậy
-đánh véc-ni
 danh vị
 đánh võ
 đánh vỡ
@@ -12590,7 +12503,6 @@ dắt tay
 đất vách
 đắt vợ
 đặt vòng
-đạt-lai lạt-ma
 dấu ấn
 dầu ăn
 đấu ẩu
@@ -12631,7 +12543,6 @@ dầu chổi
 đau cơ
 đâu có
 đầu cơ
-đậu cô-ve
 dầu cốc
 dâu con
 dấu cộng
@@ -12660,8 +12571,6 @@ dầu dầu
 dầu đèn
 đầu đen
 đậu đen
-dầu đi-ê-den
-dầu đi-ê-zen
 đau điếng
 dầu diesel
 dầu điezen
@@ -12693,7 +12602,6 @@ dầu giun
 đầu giường
 đầu gối
 đấu gươm
-đậu hà-lan
 dầu hắc
 đầu hàng
 đầu hè
@@ -12792,7 +12700,6 @@ dầu nhớt
 dấu niêm
 dấu nối
 đầu nước
-dầu ô-liu
 đầu óc
 đầu ối
 đau ốm
@@ -12923,7 +12830,6 @@ dày công
 dày cộp
 dây cót
 đầy cữ
-dây cu-roa
 dày cui
 dây cung
 dãy cuốn
@@ -13316,14 +13222,12 @@ dền gai
 đèn lồng
 đèn lửa
 đền mạng
-đèn măng-sông
 đèn măngsông
 đến mấy
 đến mức
 đến mực
 đèn mui
 đến nay
-đèn nê-ông
 đèn neon
 đến ngày
 đền nghì
@@ -13338,7 +13242,6 @@ dền gai
 đen nhức
 đến nỗi
 đến nơi
-đến nỗi 
 đến nước
 đền ơn
 đèn ống
@@ -13402,7 +13305,6 @@ dẻo quẹo
 đeo sầu
 dẻo tay
 dẹp bỏ
-dép cao-su
 dép cong
 đẹp dạ
 đẹp đẽ
@@ -13697,7 +13599,6 @@ di xú
 địa hoàng
 địa khoán
 địa lí
-địa lí'
 địa liền
 địa linh
 địa lôi
@@ -13792,7 +13693,6 @@ diếc móc
 điếc óc
 điếc tai
 điểm ảnh
-điểm băng<sup>o
 điểm báo
 diềm bâu
 điểm binh
@@ -14263,7 +14163,6 @@ dở chừng
 đồ chừng
 độ chừng
 đồ cổ
-đỗ cô-ve
 đồ cúng
 đồ da
 đồ đá
@@ -14361,7 +14260,6 @@ dở hơi
 đỏ hửng
 đỏ kè
 đỏ kệch
-độ ken-vin
 độ khẩu
 đỏ khé
 đỏ khè
@@ -14370,10 +14268,8 @@ dở hơi
 đố kị
 độ kiềm
 độ kinh
-độ kinh<sup>o
 dò la
 đô la
-đồ lạc-xon
 do lai
 đô lại
 đổ lại
@@ -14515,7 +14411,6 @@ dở tuồng
 đổ vấy
 đo vẽ
 độ vĩ
-độ vĩ<sup>o
 đổ vỡ
 độ vong
 độ võng
@@ -14523,12 +14418,10 @@ dở tuồng
 đỡ vực
 đỗ xanh
 đồ xào
-độ xen-xi-út
 dò xét
 đổ xô
 đồ xôi
 dò ý
-đờ-mi tua
 doạ dẫm
 dọa dẫm
 đoạ đày
@@ -14713,7 +14606,6 @@ dóc tổ
 dốc túi
 độc vận
 độc xướng
-đốc-tơ; đốc-tờ
 dội âm
 đối ẩm
 đói ăn
@@ -15363,7 +15255,6 @@ dòng tộc
 đông y
 đồng ý
 đóng yên
-đông-nam á
 đốp chát
 đớp ruồi
 đột biến
@@ -16114,13 +16005,10 @@ e te
 ê te
 e thay
 e thẹn
-ê ti-len
 e tình
 ê tô
 ê trệ
 è vai
-e-ste hoá
-ê, ê
 éc éc
 ẹc ẹc
 ếch bà
@@ -16167,7 +16055,6 @@ em vợ
 êm xuôi
 én bạc
 en en
-en ni-nô
 ễng bụng
 eng éc
 èng èng
@@ -16217,7 +16104,6 @@ eo xèo
 ét xăng
 êu êu
 êu ôi
-f, f
 fát xít
 fi dê
 fu la
@@ -16246,7 +16132,6 @@ gà gưỡng
 gà hoa
 gà kiến
 gá lắp
-gà lơ-go
 gà lơgo
 gá lời
 gà lôi
@@ -16301,7 +16186,6 @@ gác thượng
 gác tía
 gác xép
 gác xếp
-gạch bát-tràng
 gạch bìa
 gạch bỏ
 gạch bông
@@ -16320,7 +16204,6 @@ gạch ngang
 gạch nối
 gạch non
 gạch rỗng
-gạch si-li-cát
 gạch silicat
 gạch sống
 gạch vồ
@@ -16919,7 +16802,6 @@ giấc mơ
 giấc mòng
 giấc mộng
 giác mút
-giấc nam-kha
 giác ngộ
 giấc ngủ
 giấc nồng
@@ -17437,13 +17319,10 @@ giấu tiếng
 giấu tủ
 giấy ăn
 giấy ảnh
-giày ba-ta
 giấy bạc
 giày ban
 giấy bản
 giấy báo
-giày bát-két
-giày bát-kết
 giày bata
 giày batket
 giấy bọc
@@ -17451,10 +17330,7 @@ giấy bồi
 giấy bổi
 giấy bóng
 giày bốt
-giày bốt-tin
 giấy bướm
-giấy các-bon
-giấy các-tông
 giấy cacbon
 giấy chặm
 giãy chết
@@ -17504,7 +17380,6 @@ giày ống
 giấy phèn
 giấy phép
 giây phút
-giấy pơ-luya
 giấy quì
 giấy quỳ
 giấy quyến
@@ -17513,7 +17388,6 @@ giấy sáp
 giấy sơn
 giấy súc
 giày ta
-giấy tăng-xin
 giấy tăngxin
 giày tây
 giấy tây
@@ -17526,12 +17400,10 @@ giấy tờ
 giày vải
 giấy vàng
 giấy vẽ
-giấy vê-lanh
 giày vò
 giầy vò
 giấy vụn
 giấy xăng
-giày xăng-đá
 giày xéo
 giầy xéo
 giẻ cùi
@@ -17600,7 +17472,6 @@ giỗ đầu
 giờ đây
 gió đông
 giờ g
-giờ g.m.t
 giờ giấc
 gió giật
 giở giói
@@ -17895,7 +17766,6 @@ gọi họ
 gọi hỏi
 gọi hồn
 gọi là
-gọi là 
 gợi lại
 gọi lính
 gối loan
@@ -18582,9 +18452,7 @@ hấp tẩy
 hấp thu
 hấp thụ
 hạt alpha
-hạt an-pha
 hát bắc
-hạt bê-ta
 hạt beta
 hát bộ
 hát bội
@@ -18739,7 +18607,6 @@ hậu viện
 hậu ý
 hay biết
 hay chữ
-hay chưa!
 hãy còn
 hay đâu
 hay dở
@@ -18899,9 +18766,6 @@ hí trường
 hí viện
 hi vọng
 hỉ xả
-hi-đrát các-bon
-hi-đrô các-bon
-hi-đrô clo-rua
 hiểm ác
 hiếm có
 hiểm địa
@@ -19388,7 +19252,6 @@ hoá kiếp
 hoa kiều
 hoa lá
 hoạ là
-hoa la-dơn
 hoa lài
 hoa lan
 hoa lệ
@@ -19485,7 +19348,6 @@ hoa thương
 hoà thượng
 hoả thuyền
 hoa tì
-hoa ti-gôn
 hoa tiên
 hoả tiễn
 hoa tiết
@@ -20687,10 +20549,6 @@ i tờ
 ì ùng
 i uôm
 ì xèo
-i-ôn âm
-i-ôn dương
-i-ôn hoá
-i-ôn hóa
 ỉa bậy
 ỉa chảy
 ỉa đái
@@ -20702,7 +20560,6 @@ i-ôn hóa
 ỉa tướt
 ỉa vãi
 ỉa vào
-ic, ic
 ích điểu
 ích dụng
 ích hữu
@@ -20737,23 +20594,19 @@ in ít
 ìn ịt
 in kim
 in laser
-in li-tô
 in lito
 in máy
 in nắng
 in như
 in nổi
 in offset
-in ốp-xét
 in phun
-in rô-nê-ô
 in roneo
 in rônêô
 in sao
 in tay
 in thạch
 in thử
-in ti-pô
 in tipô
 in typo
 ình bụng
@@ -20787,17 +20640,13 @@ iu ỉu
 ỉu nhịu
 ỉu xìu
 ỉu xịu
-k, k
 ka beo
-ka-li ni-tơ-rat
-kađai (tiếng)
 kali nitrat
 kalium nitrat
 kê biên
 kề cà
 kể cả
 kẻ cả
-kể cả 
 kế cận
 kề cận
 kè cặp
@@ -20937,10 +20786,8 @@ kẹo bánh
 kéo bè
 kéo bễ
 kéo bộ
-kẹo ca-ra-men
 kéo căng
 kéo cánh
-kẹo cao-su
 kéo cày
 kẹo chanh
 kéo co
@@ -20974,7 +20821,6 @@ kèo nhèo
 kẻo nữa
 keo ong
 kẻo rồi
-kẹo sô-cô-la
 keo sơn
 kéo theo
 kẹo thơm
@@ -21258,7 +21104,6 @@ khẩn khoản
 khấn khứa
 khăn lau
 khăn mặt
-khăn mùi-soa
 khẩn nài
 khăn ngang
 khấn nguyền
@@ -21286,7 +21131,6 @@ khăn vuông
 khăn xếp
 khăn yếm
 khẩn yếu
-kháng (tiếng)
 kháng ái
 kháng âm
 khang an
@@ -21332,7 +21176,6 @@ kháng thuế
 kháng tố
 khang trang
 kháng từ
-kháng vi-rút
 kháng viêm
 kháng xúa
 khảnh ăn
@@ -21752,8 +21595,6 @@ khô vằn
 khố vàng
 khố xanh
 khó xử
-khơ-me krôm
-khơ-mú (tiếng)
 khoá bản
 khoa bảng
 khoá chữ
@@ -21990,7 +21831,6 @@ khom khom
 khòm khòm
 khòm khọm
 khọm rọm
-khơme (tiếng)
 khôn cầm
 khốn cực
 khôn cùng
@@ -22003,7 +21843,6 @@ khôn khéo
 khốn khó
 khốn khổ
 khôn khôn
-khôn khôn!
 khốn kiếp
 khôn lanh
 khôn lẽ
@@ -22107,7 +21946,6 @@ khu nhà
 khử nhiễm
 khự nự
 khử nước
-khử o-xy
 khu phố
 khù sung
 khu trú
@@ -22394,9 +22232,6 @@ kĩ xảo
 kì xí
 kì yên
 kỉ yếu
-ki-lô ca-lo
-ki-lô-oát giờ
-ki-tô giáo
 kia kìa
 kia mà
 kích bác
@@ -22665,7 +22500,6 @@ kín mít
 kín nhẽ
 kín nhiệm
 kín tiếng
-kinh (tiếng)
 kính ái
 kính ảnh
 kính bẩm
@@ -22916,7 +22750,6 @@ lá ngón
 lá ngọn
 lạ nhà
 lá nhãn
-la ni-na
 lá noãn
 la ó
 la quả
@@ -22940,9 +22773,6 @@ la trời
 lá vai
 la ve
 là vì
-la-mã hoá
-la-tê-rít hoá
-la-tinh hoá
 lạc bước
 lắc cắc
 lấc cấc
@@ -23109,7 +22939,6 @@ lầm đường
 làm duyên
 làm gái
 làm gì
-làm gì 
 làm giá
 làm già
 làm giả
@@ -24097,7 +23926,6 @@ liêm phóng
 liêm sỉ
 liềm vạt
 liên á
-liên a-rập
 liên bang
 liên bộ
 liên can
@@ -24205,7 +24033,6 @@ linh kiện
 lính kín
 lỉnh kỉnh
 lính lệ
-lính lê-dương
 linh lỉnh
 linh lợi
 lĩnh mệnh
@@ -24249,14 +24076,12 @@ líu quýu
 liu riu
 líu ríu
 líu tíu
-lo  lường
 lo âu
 lộ bàng
 lỡ bề
 lỗ bi
 lỗ bì
 lố bịch
-lô bít-kê
 lỗ bộ
 lỡ bước
 lo buồn
@@ -24332,7 +24157,6 @@ lo lót
 lơ lửng
 lờ lững
 lo lường
-lò mác-tanh
 lỗ mãng
 lò martin
 lô mét
@@ -24402,7 +24226,6 @@ lò xo
 lô xô
 lớ xớ
 lờ xờ
-lô-gích học
 loa kèn
 loã lồ
 lõa lồ
@@ -24950,13 +24773,11 @@ lừa đảo
 lụa đậu
 lứa đôi
 lừa dối
-lúa đông-xuân
 lửa dục
 lừa gạt
 lúa giậm
 lúa gieo
 lửa hận
-lúa hè-thu
 lửa hương
 lựa là
 lụa là
@@ -24992,7 +24813,6 @@ lủa tủa
 lứa tuổi
 lúa von
 lúa xuân
-lúa xuân-hè
 luận án
 luận bàn
 luân canh
@@ -25370,7 +25190,6 @@ lũy thừa
 luỹ tích
 luỹ tiến
 lũy tiến
-luyến  ái
 luyến ái
 luyến âm
 luyện binh
@@ -25484,7 +25303,6 @@ mã vạch
 mã vĩ
 ma vương
 ma xó
-ma-cà-bông ma-cà-cúi
 mắc áo
 mắc bận
 mắc bẫy
@@ -25537,8 +25355,6 @@ mặc xác
 mác xít
 mắc xương
 mặc ý
-mạc-sê noa
-mác-xít lê-nin-nít
 mách bảo
 mạch đập
 mạch đen
@@ -26155,7 +25971,6 @@ máy chém
 mấy chốc
 máy chủ
 máy chữ
-máy com-pu-tơ
 máy đào
 máy đập
 máy dát
@@ -26213,7 +26028,6 @@ mấy nả
 mấy nao
 mày ngài
 máy nghe
-máy ni-vô
 máy nivô
 máy nổ
 máy nói
@@ -26652,9 +26466,6 @@ mỏ vịt
 mổ xác
 mổ xẻ
 mộ xuân
-mô-bin phôn
-mô-men lực
-mô-tô thuyền
 moay ơ
 mộc bản
 móc câu
@@ -26912,15 +26723,11 @@ một và
 một vài
 mọt xác
 mũ áo
-mũ bê-rê
-mũ ca-lô
 mũ cát
-mũ cát-két
 mù chữ
 mũ cối
 mũ cột
 mụ gia
-mũ kê-pi
 mù khơi
 mũ lá
 mù loà
@@ -27114,7 +26921,6 @@ muỗi cát
 muội đèn
 muối dưa
 mươi hai
-muối i-ốt
 muối khoáng
 muối lạc
 mươi lăm
@@ -27490,7 +27296,6 @@ nạo tiền
 não trước
 não tủy
 nạo vét
-nào... nấy
 nắp ấm
 nấp bóng
 náp cày
@@ -29027,7 +28832,6 @@ nguyệt san
 nguyệt tận
 nguyệt thực
 nguýt háy
-nhà  trai
 nhà ăn
 nhà băng
 nhà báo
@@ -29269,8 +29073,6 @@ nhám sì
 nhắm sức
 nhàm tai
 nham thạch
-nhân  nhượng
-nhàn  rỗi
 nhân ái
 nhân ảnh
 nhãn áp
@@ -29464,8 +29266,6 @@ nhãng quên
 nhãng tai
 nhãng trí
 nhặng xị
-nhanh  nhảnh
-nhảnh (
 nhanh chai
 nhanh chóng
 nhanh gọn
@@ -30669,7 +30469,6 @@ nội soi
 nói sòng
 nổi sùng
 nói suông
-nồi súp-de
 nồi supde
 nội tại
 nội tâm
@@ -31017,7 +30816,6 @@ nước đứng
 nước dương
 nước ép
 nước gạo
-nước gia-ven
 nước giải
 nước hai
 nước hãm
@@ -31165,10 +30963,8 @@ o ép
 ở goá
 ô hay
 ơ hay
-ô hay!
 ô hô
 ơ hờ
-ô hô!
 ô hợp
 ô kê
 ô kéo
@@ -31208,7 +31004,6 @@ o o
 ờ ờ
 o oe
 ọ oẹ
-ô pác-lơ
 ổ răng
 ở rể
 ở riêng
@@ -31219,7 +31014,6 @@ o oe
 ở thuê
 ô thước
 ô tô
-ô tô-buýt
 ở trần
 ổ trâu
 ở trọ
@@ -31231,15 +31025,6 @@ o oe
 ở vậy
 ở vú
 ô vuông
-ô-tô ca
-ô-tô điện
-ô-tô hòm
-ô-tô ray
-ô-tô xích
-o-xi hoá
-o-xít hóa
-o-xy hóa
-ô, ô
 oa oa
 oa trữ
 oác oác
@@ -31570,7 +31355,6 @@ pà thẻn
 pâu thìn
 paulus của
 pê đan
-pe-man-ga-nát ka-li
 pemanganat kali
 permanganat kali
 phá án
@@ -31639,7 +31423,6 @@ phác họa
 phác thảo
 phác thực
 phác tính
-phắc xi-mi-lê
 phách lác
 phách lối
 phạch phạch
@@ -31652,7 +31435,6 @@ phái bộ
 phải cách
 phải cái
 phải chăng
-phải chăng2 
 phải chi
 phải đạo
 phải dấu
@@ -31687,7 +31469,6 @@ phải như
 phải phép
 phải quấy
 phải rồi
-phải rồi!
 phái sinh
 phải thì
 phải thời
@@ -31829,7 +31610,6 @@ phần hồn
 phấn hứng
 phấn hương
 phân huỷ
-phân ka-li
 phân kali
 phản kháng
 phân khảo
@@ -31940,7 +31720,6 @@ phần tử
 phân tươi
 phân tuyến
 phân ủ
-phân u-rê
 phẫn uất
 phần ứng
 phản ứng
@@ -32299,7 +32078,6 @@ phi truờng
 phi trường
 phi vụ
 phi xuất
-phi-brô xi-măng
 phìa tạo
 phiếm ái
 phiếm chỉ
@@ -32607,7 +32385,6 @@ phóng tinh
 phỏng tính
 phong toả
 phong tỏa
-phòng toa-lét
 phòng tối
 phồng tôm
 phòng trà
@@ -32636,7 +32413,6 @@ phòng xa
 phóng xe
 phoóc xếp
 phốp pháp
-phớt ăng-lê
 phớt đều
 phớt đời
 phớt lạnh
@@ -34192,10 +33968,8 @@ ra trò
 ra tuồng
 ra vào
 ra vẻ
-ra vẻ 
 ra viện
 ra ý
-ra-đi-ô cát-xét
 rạc cẳng
 rắc lây
 rác mắt
@@ -34453,7 +34227,6 @@ rau sống
 rau thơm
 rau trai
 râu trê
-rau xà-lách
 rau xanh
 râu xồm
 rẫy chết
@@ -35043,7 +34816,6 @@ sa thải
 sa thầy
 sa trùng
 sa trường
-sà- lúp
 sắác lệnh
 săảm lốp
 sẵắn lòng
@@ -35418,10 +35190,8 @@ sao cờ
 sáo đá
 sao đang
 sao đành
-sao diêm-vương
 sáo diều
 sao đỏ
-sao hải-vương
 sao hoả
 sao hỏa
 sao hôm
@@ -36358,9 +36128,6 @@ sốt sột
 sột sột
 sốt vàng
 sốt vó
-sự  thế
-sự  thể
-sử  xanh
 sư bà
 sư bác
 sự biến
@@ -36527,7 +36294,6 @@ sun vòi
 sụn xơ
 sủng ái
 sùng bái
-súng cao-su
 sung chức
 sùng cổ
 sửng cồ
@@ -36551,7 +36317,6 @@ súng máy
 sùng mộ
 sưng mọng
 súng mút
-súng mút-cơ-tông
 súng ngắn
 sùng ngoại
 sửng người
@@ -37473,7 +37238,6 @@ tâng hẫng
 tâng hẩng
 tàng hình
 tăng hoạt
-tầng i-ôn
 tang lễ
 tảng lờ
 tằng lổng
@@ -38817,7 +38581,6 @@ thành ý
 thanh yên
 thành yên
 thạnh yên
-thảo (cây)
 thảo am
 tháo băng
 tháo chạy
@@ -39263,7 +39026,6 @@ thị chính
 thì chớ
 thí chủ
 thì có
-thì có 
 thi công
 thi cử
 thi đàn
@@ -39963,7 +39725,6 @@ thoát tục
 thoát vị
 thoát xác
 thoát y
-thóc  lúa
 thóc chim
 thóc gạo
 thọc huyết
@@ -40503,7 +40264,6 @@ thừa thắng
 thua tháy
 thừa thế
 thừa thiên
-thừa thiên-huế
 thua thiệt
 thưa thốt
 thưa thớt
@@ -40670,7 +40430,6 @@ thuế thân
 thuể thoả
 thuể thỏa
 thuế vụ
-thúi (
 thui chột
 thui lủi
 thùi lủi
@@ -41174,9 +40933,7 @@ thuyền thúng
 thuyền tình
 thuyền trưởng
 thuyền viên
-thuyết đác-uyn
 thuyết darwin
-thuyết đô-mi-nô
 thuyết domino
 thuyết đôminô
 thuyết giảng
@@ -41185,7 +40942,6 @@ thuyết khách
 thuyết lí
 thuyết lý
 thuyết malthus
-thuyết men-thớt
 thuyết minh
 thuyết pháp
 thuyết phục
@@ -41257,20 +41013,15 @@ tì vết
 tì vị
 tí xíu
 tia alpha
-tia an-pha
 tia beta
-tia ca-tốt
 tỉa cành
 tỉa chồi
-tia gam-ma
 tia gamma
 tỉa gọt
 tỉa lá
 tía lia
 tia ló
 tia roentgen
-tia rơn-ghen
-tia rơn-gơn
 tia sáng
 tia số
 tia tía
@@ -42199,7 +41950,6 @@ tò te
 tổ thành
 tớ thầy
 tổ thuật
-tò tí-te
 tổ tiên
 to tiếng
 tỏ tình
@@ -42227,8 +41977,6 @@ tơ vương
 to xác
 to xù
 to xụ
-tô-pô học
-tô-tem giáo
 toa ăn
 toà án
 tòa án
@@ -42284,7 +42032,6 @@ toán đố
 toàn dưỡng
 toàn gia
 toán học
-toán kinh-tế
 toán lí
 toan lo
 toán loạn
@@ -42721,8 +42468,6 @@ tốt vía
 tót vời
 totem giáo
 tôtem giáo
-tr. cn
-tr' hy
 trả ân
 trà bá
 trả bài
@@ -43405,7 +43150,6 @@ trịch thượng
 trích tiên
 trích trích
 trích yếu
-triến (đph)
 triển hạn
 triển khai
 triển lãm
@@ -43652,7 +43396,6 @@ tróm trém
 tròm trèm
 tròm trõm
 trộm vía
-trộm vía 
 trộn bài
 tròn bóng
 trọn đời
@@ -43818,7 +43561,6 @@ trót dại
 trót lọt
 trợt lớt
 trớt nhả
-trứ  danh
 trú ẩn
 trù bị
 trừ bì
@@ -43913,7 +43655,6 @@ trực hùng
 trực hưng
 trực khanh
 trực khuẩn
-trực khuẩn-huyết
 trúc lâm
 trục lăn
 trúc lâu
@@ -43975,7 +43716,6 @@ trung bộ
 trứng cá
 trúng cách
 trung can
-trung cảnh<i>
 trung cao
 trung cáo
 trung cấp
@@ -44203,7 +43943,6 @@ trước sau
 trước tác
 trước thuật
 trước tiên
-trưởng  phòng
 trường an
 trưởng bạ
 trường bắn
@@ -44391,11 +44130,6 @@ truyền tin
 truyện tranh
 truyền tụng
 truyện vừa
-tử  biệt
-từ  pháp
-tứ  phía
-từ  phổ
-tứ  phương
 từ ái
 tự ái
 tự ải
@@ -45426,7 +45160,6 @@ u uất
 u xơ
 ù xoẹ
 ù xọe
-ư, ư
 ưa chuộng
 ưa đèn
 ứa gan
@@ -46423,8 +46156,6 @@ vị vong
 vi vu
 vi vút
 vị xuyên
-vi-đê-ô cát-xét
-vi-rút học
 vỉa hè
 vía van
 việc gì
@@ -46539,7 +46270,6 @@ việt vị
 việt vinh
 việt xuyên
 việt yên
-việt-nam học
 vinh an
 vĩnh an
 vĩnh bảo
@@ -46905,7 +46635,6 @@ vòi nhụy
 vòi nước
 vôi nước
 vòi rồng
-vôi sài-gòn
 vòi sen
 vôi sống
 vôi thủy
@@ -47624,14 +47353,11 @@ xảy ra
 xây xẩm
 xay xát
 xây xát
-xe ba-gác
-xe băng-ca
 xe ben
 xe bò
 xế bóng
 xe buýt
 xe ca
-xe cam-nhông
 xe châu
 xế chiều
 xe cộ
@@ -47673,22 +47399,18 @@ xe lơi
 xe lu
 xe lửa
 xe máy
-xe mô-tô
 xe moóc
 xe ngựa
 xe nôi
 xe nước
-xe ô-tô
 xe ôm
 xe pháo
 xé phay
 xe quệt
 xe rác
 xé rào
-xe rơ-moóc
 xé ruột
 xế tà
-xe tắc-xi
 xe tải
 xé tai
 xé tan
@@ -47709,7 +47431,6 @@ xê xế
 xề xệ
 xe xích
 xê xích
-xe xích-lô
 xếch mé
 xếch xác
 xệch xạc
@@ -47810,7 +47531,6 @@ xì xòm
 xì xục
 xì xụp
 xì xụt
-xì- ke
 xỉa xói
 xích đạo
 xích đế
@@ -47918,8 +47638,6 @@ xớ xẩn
 xô xát
 xỏ xiên
 xó xỉnh
-xô-viết hóa
-xô-viết học
 xoá bỏ
 xoa bóp
 xoa dịu
@@ -48526,7 +48244,6 @@ y viện
 y vụ
 y xá
 ý yên
-y, y
 ya hội
 ya ma
 ya xier
@@ -48728,5 +48445,4 @@ yêu vì
 yếu xìu
 yêu yếu
 yô yô
-z, z
 za hung
