@@ -6,6 +6,8 @@ Bot Discord chơi trò nối từ (tiếng Việt và tiếng Anh).
 
 - `/wordchain start language:<vi|en>` — Bắt đầu ván nối từ mới trong kênh này.
 - `/wordchain stop` — Kết thúc ván, hiển thị tóm tắt (số từ đã nối, số người chơi).
+- `/wordchain reset` — Kết thúc ván hiện tại và bắt đầu ngay ván mới cùng
+  ngôn ngữ (tương đương `stop` rồi `start` lại cùng `language`).
 - Chơi tự do: khi ván đang diễn ra, chỉ cần nhắn tin bình thường trong kênh —
   bot sẽ thả ✅/❌ và giải thích lý do nếu từ không hợp lệ.
 

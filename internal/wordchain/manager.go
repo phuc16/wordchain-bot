@@ -73,6 +73,29 @@ func (m *Manager) StopGame(channelID string) (Summary, error) {
 	return game.Summary(), nil
 }
 
+// ResetGame ends the game in channelID and immediately starts a new one in
+// its place, seeded fresh in the same Language as the game that was just
+// ended. Returns the ended game's final summary and the newly-started game.
+// Returns ErrNoActiveGame if no game is running in channelID — reset
+// requires an existing game to take its language from.
+func (m *Manager) ResetGame(channelID string) (Summary, *Game, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+
+	oldGame, active := m.games[channelID]
+	if !active {
+		return Summary{}, nil, ErrNoActiveGame
+	}
+	summary := oldGame.Summary()
+
+	dict := m.dicts[oldGame.Language]
+	seed := dict.Random(m.rng)
+	newGame := NewGame(channelID, oldGame.Language, seed)
+	m.games[channelID] = newGame
+
+	return summary, newGame, nil
+}
+
 // HasActiveGame reports whether channelID currently has a running game.
 func (m *Manager) HasActiveGame(channelID string) bool {
 	m.mu.Lock()

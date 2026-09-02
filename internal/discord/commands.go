@@ -38,6 +38,11 @@ var wordchainCommand = &discordgo.ApplicationCommand{
 			Name:        "stop",
 			Description: "Kết thúc ván nối từ trong kênh này",
 		},
+		{
+			Type:        discordgo.ApplicationCommandOptionSubCommand,
+			Name:        "reset",
+			Description: "Kết thúc ván hiện tại và bắt đầu ván mới cùng ngôn ngữ",
+		},
 	},
 }
 
@@ -55,6 +60,8 @@ func (c *Client) onInteractionCreate(s *discordgo.Session, i *discordgo.Interact
 		c.handleStart(s, i, data.Options[0])
 	case "stop":
 		c.handleStop(s, i)
+	case "reset":
+		c.handleReset(s, i)
 	}
 }
 
@@ -81,6 +88,25 @@ func (c *Client) handleStop(s *discordgo.Session, i *discordgo.InteractionCreate
 		return
 	}
 
+	respond(s, i, "🏁 Ván nối từ kết thúc!\n"+formatSummary(summary))
+}
+
+func (c *Client) handleReset(s *discordgo.Session, i *discordgo.InteractionCreate) {
+	summary, newGame, err := c.manager.ResetGame(i.ChannelID)
+	if err != nil {
+		respond(s, i, "❌ Không có ván nào đang diễn ra để reset.")
+		return
+	}
+
+	respond(s, i, fmt.Sprintf(
+		"🔄 Ván nối từ đã được reset!\n%s\n\n🎮 Ván mới (%s) bắt đầu! Từ đầu tiên: **%s**",
+		formatSummary(summary), langLabel(newGame.Language), newGame.Chain[0],
+	))
+}
+
+// formatSummary renders a Summary's chain preview and per-player
+// contribution counts, shared by handleStop and handleReset.
+func formatSummary(summary wordchain.Summary) string {
 	type contributorCount struct {
 		userID string
 		count  int
@@ -106,10 +132,10 @@ func (c *Client) handleStop(s *discordgo.Session, i *discordgo.InteractionCreate
 		chainPreview = append([]string{"…"}, chainPreview[len(chainPreview)-15:]...)
 	}
 
-	respond(s, i, fmt.Sprintf(
-		"🏁 Ván nối từ kết thúc!\nChuỗi từ: %s\nSố từ đã nối: **%d**\nSố người chơi: **%d**%s",
+	return fmt.Sprintf(
+		"Chuỗi từ: %s\nSố từ đã nối: **%d**\nSố người chơi: **%d**%s",
 		strings.Join(chainPreview, " → "), summary.ChainLength, len(summary.Contributions), contributors.String(),
-	))
+	)
 }
 
 func respond(s *discordgo.Session, i *discordgo.InteractionCreate, content string) {

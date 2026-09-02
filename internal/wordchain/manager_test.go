@@ -126,3 +126,58 @@ func TestManager_ChannelsAreIndependent(t *testing.T) {
 		t.Fatalf("unexpected error starting game in chan-2: %v", err)
 	}
 }
+
+func TestManager_ResetGame(t *testing.T) {
+	m := testManager(t)
+	if _, err := m.StartGame("chan-1", LanguageEN); err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if _, err := m.Submit("chan-1", "user-a", "elephant"); err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+
+	stoppedSummary, newGame, err := m.ResetGame("chan-1")
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+
+	if stoppedSummary.ChainLength != 2 {
+		t.Errorf("stoppedSummary.ChainLength = %d, want 2 (old game's chain)", stoppedSummary.ChainLength)
+	}
+	if newGame.Language != LanguageEN {
+		t.Errorf("newGame.Language = %q, want %q (must match the reset game's language)", newGame.Language, LanguageEN)
+	}
+	if len(newGame.Chain) != 1 {
+		t.Errorf("newGame.Chain = %v, want a fresh single-word chain", newGame.Chain)
+	}
+	if !m.HasActiveGame("chan-1") {
+		t.Error("expected a new active game in chan-1 after reset")
+	}
+}
+
+func TestManager_ResetGame_NoActiveGame(t *testing.T) {
+	m := testManager(t)
+
+	_, _, err := m.ResetGame("chan-1")
+	if err != ErrNoActiveGame {
+		t.Errorf("err = %v, want ErrNoActiveGame", err)
+	}
+}
+
+func TestManager_ResetGame_OtherChannelsUnaffected(t *testing.T) {
+	m := testManager(t)
+	if _, err := m.StartGame("chan-1", LanguageVI); err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if _, err := m.StartGame("chan-2", LanguageEN); err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+
+	if _, _, err := m.ResetGame("chan-1"); err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+
+	if !m.HasActiveGame("chan-2") {
+		t.Error("expected chan-2's game to be unaffected by resetting chan-1")
+	}
+}

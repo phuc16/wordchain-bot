@@ -72,6 +72,7 @@ is a handful of KB even with many concurrent games.
 |---|---|
 | `/wordchain start language:<vi\|en>` | Starts a game in the current channel. Fails if one is already active. Seeds a random word from the chosen dictionary and posts it. |
 | `/wordchain stop` | Ends the active game in the current channel. Posts a summary: final chain length, chain preview, per-player contribution counts. Clears channel state. |
+| `/wordchain reset` | Added 2026-09-02. Ends the active game and immediately starts a new one in the same channel, in the same `Language` the ended game was using — atomically, under the same lock as `StartGame`/`StopGame`, so no other channel activity can interleave between the stop and the start. Posts the ended game's summary followed by the new game's seed word. Fails (`ErrNoActiveGame`) if no game is running, since there's no language to carry forward. |
 
 ## Game Rules
 
