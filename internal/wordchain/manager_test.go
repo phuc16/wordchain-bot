@@ -183,8 +183,37 @@ func TestManager_ResetGame_OtherChannelsUnaffected(t *testing.T) {
 	}
 }
 
-func TestManager_CheckIdleGames_ResetsExpiredGames(t *testing.T) {
-	m := testManager(t)
+// deadEndManager builds a Manager whose dictionaries have exactly one entry
+// each, so a freshly-started game has no possible continuation — used to
+// test the "genuinely stuck" idle-reset path in isolation from whether a
+// continuation happens to exist.
+func deadEndManager(t *testing.T) *Manager {
+	t.Helper()
+	dir := t.TempDir()
+
+	viPath := filepath.Join(dir, "vi.txt")
+	if err := os.WriteFile(viPath, []byte("con mèo\n"), 0o644); err != nil {
+		t.Fatalf("failed to write vi fixture: %v", err)
+	}
+	enPath := filepath.Join(dir, "en.txt")
+	if err := os.WriteFile(enPath, []byte("apple\n"), 0o644); err != nil {
+		t.Fatalf("failed to write en fixture: %v", err)
+	}
+
+	viDict, err := dictionary.Load(viPath)
+	if err != nil {
+		t.Fatalf("failed to load vi dict: %v", err)
+	}
+	enDict, err := dictionary.Load(enPath)
+	if err != nil {
+		t.Fatalf("failed to load en dict: %v", err)
+	}
+
+	return NewManager(viDict, enDict, rand.New(rand.NewSource(0)))
+}
+
+func TestManager_CheckIdleGames_ResetsDeadEndGames(t *testing.T) {
+	m := deadEndManager(t)
 	if _, err := m.StartGame("chan-1", LanguageVI); err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -206,6 +235,25 @@ func TestManager_CheckIdleGames_ResetsExpiredGames(t *testing.T) {
 	}
 	if !m.HasActiveGame("chan-1") {
 		t.Error("expected a fresh active game in chan-1 after idle reset")
+	}
+}
+
+func TestManager_CheckIdleGames_LeavesChainableGamesAlone(t *testing.T) {
+	// The user's exact requirement: idle alone isn't enough to reset — if
+	// the current last word could still be validly continued, leave it.
+	m := testManager(t) // VI: "con mèo", "mèo béo" — a continuation exists
+	if _, err := m.StartGame("chan-1", LanguageVI); err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	m.games["chan-1"].LastActivityAt = time.Now().Add(-10 * time.Minute)
+
+	resets := m.CheckIdleGames(5 * time.Minute)
+
+	if len(resets) != 0 {
+		t.Errorf("resets = %v, want none — \"mèo béo\" is still a valid, unused continuation", resets)
+	}
+	if !m.HasActiveGame("chan-1") {
+		t.Error("expected the original game to remain active (not reset)")
 	}
 }
 

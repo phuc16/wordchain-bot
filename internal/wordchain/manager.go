@@ -111,10 +111,14 @@ type IdleReset struct {
 	NewGame      *Game
 }
 
-// CheckIdleGames scans all active games and resets any with no accepted
-// submission for at least idleAfter, seeding a fresh game in the same
-// Language. Returns one IdleReset per channel that was reset; callers are
-// expected to notify each channel (e.g. post a Discord message).
+// CheckIdleGames scans all active games and resets any that are BOTH idle
+// (no accepted submission for at least idleAfter) AND genuinely stuck (no
+// dictionary word could still validly continue the current chain, per
+// CanChain) — an idle game whose last word can still be chained is left
+// running, since the puzzle isn't actually unsolvable yet. Resets seed a
+// fresh game in the same Language. Returns one IdleReset per channel that
+// was reset; callers are expected to notify each channel (e.g. post a
+// Discord message).
 func (m *Manager) CheckIdleGames(idleAfter time.Duration) []IdleReset {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -123,6 +127,9 @@ func (m *Manager) CheckIdleGames(idleAfter time.Duration) []IdleReset {
 	now := time.Now()
 	for channelID, game := range m.games {
 		if now.Sub(game.LastActivityAt) < idleAfter {
+			continue
+		}
+		if CanChain(game, m.dicts[game.Language]) {
 			continue
 		}
 		summary, newGame := m.resetLocked(channelID, game)

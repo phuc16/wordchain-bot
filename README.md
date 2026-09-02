@@ -11,8 +11,11 @@ Bot Discord chơi trò nối từ (tiếng Việt và tiếng Anh).
 - Chơi tự do: khi ván đang diễn ra, chỉ cần nhắn tin bình thường trong kênh —
   bot sẽ thả ✅/❌ và giải thích lý do nếu từ không hợp lệ.
 - Tự động reset: nếu không có ai nối đúng trong `IDLE_TIMEOUT_MINUTES` phút
-  (mặc định 5), ván hiện tại tự kết thúc và một ván mới cùng ngôn ngữ bắt
-  đầu ngay, kèm thông báo trong kênh. Đặt `IDLE_TIMEOUT_MINUTES=0` để tắt.
+  (mặc định 5) **và** từ cuối cùng thực sự không thể nối tiếp được nữa
+  (không còn từ nào trong từ điển hợp lệ và chưa dùng), ván hiện tại tự kết
+  thúc và một ván mới cùng ngôn ngữ bắt đầu ngay, kèm thông báo trong kênh.
+  Nếu từ cuối vẫn còn có thể nối được, ván sẽ không bị reset dù đã im lặng
+  lâu. Đặt `IDLE_TIMEOUT_MINUTES=0` để tắt hoàn toàn.
 
 ## Luật chơi
 

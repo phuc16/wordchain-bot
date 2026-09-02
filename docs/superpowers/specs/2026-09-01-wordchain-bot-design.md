@@ -149,10 +149,24 @@ previous word remains the one to chain from.
 every *accepted* submission — rejected submissions do not count as
 activity. `Manager.CheckIdleGames(idleAfter time.Duration) []IdleReset`
 scans all active games under the Manager's existing lock and, for any where
-`time.Since(LastActivityAt) >= idleAfter`, atomically replaces it with a
-freshly-seeded game in the same `Language` (reusing the same reset-in-place
-logic `ResetGame` uses), returning one `IdleReset{ChannelID, EndedSummary,
-NewGame}` per channel reset.
+`time.Since(LastActivityAt) >= idleAfter`, additionally checks
+`CanChain(game, dict)` (`internal/wordchain/continuation.go`) — if a valid,
+unused continuation still exists in the dictionary for the current chain's
+last word, the game is left running even though it's idle, since the
+puzzle isn't actually unsolvable yet. Only genuinely stuck games (idle AND
+no possible continuation) get atomically replaced with a freshly-seeded
+game in the same `Language` (reusing the same reset-in-place logic
+`ResetGame` uses), returning one `IdleReset{ChannelID, EndedSummary,
+NewGame}` per channel actually reset.
+
+`CanChain` is backed by two `Dictionary` indices built once at `Load` time
+— `bySyllablePrefix` (first syllable → matching entries' comparable keys,
+for Vietnamese) and `byFirstLetter` (first rune → matching entries, for
+English) — so each check is a lookup into a small candidate list rather
+than a scan of the full wordlist (~370k entries for English), then a
+linear check of that list against the game's `used` set to see if any
+candidate is still unused. Verified against the real wordlists: single-
+digit microseconds per call.
 
 `internal/discord`'s `Client` runs a background goroutine (started in
 `Open`, stopped in `Close` via a `stopIdleCheck` channel) that calls

@@ -83,6 +83,49 @@ func TestRandom(t *testing.T) {
 	}
 }
 
+func TestHasContinuationBySyllable(t *testing.T) {
+	path := writeFixture(t, "con mèo", "mèo béo", "mèo hoang")
+	d, err := Load(path)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+
+	if !d.HasContinuationBySyllable("mèo", nil) {
+		t.Error("expected a continuation starting with \"mèo\" (mèo béo, mèo hoang)")
+	}
+	if d.HasContinuationBySyllable("khong-ton-tai", nil) {
+		t.Error("expected no continuation for a syllable no entry starts with")
+	}
+
+	exclude := map[string]struct{}{
+		"meo beo":   {}, // ComparableKey form of "mèo béo"
+		"meo hoang": {}, // ComparableKey form of "mèo hoang"
+	}
+	if d.HasContinuationBySyllable("mèo", exclude) {
+		t.Error("expected no continuation once all matching entries are excluded (already used)")
+	}
+}
+
+func TestHasContinuationByLetter(t *testing.T) {
+	path := writeFixture(t, "apple", "elephant", "egg")
+	d, err := Load(path)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+
+	if !d.HasContinuationByLetter('e', nil) {
+		t.Error("expected a continuation starting with 'e' (elephant, egg)")
+	}
+	if d.HasContinuationByLetter('z', nil) {
+		t.Error("expected no continuation for a letter no entry starts with")
+	}
+
+	exclude := map[string]struct{}{"elephant": {}, "egg": {}}
+	if d.HasContinuationByLetter('e', exclude) {
+		t.Error("expected no continuation once all matching entries are excluded (already used)")
+	}
+}
+
 func TestLoad_RealWordlists(t *testing.T) {
 	for _, path := range []string{"../../data/words_vi.txt", "../../data/words_en.txt"} {
 		d, err := Load(path)
