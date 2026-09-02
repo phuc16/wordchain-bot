@@ -1,0 +1,36 @@
+# Production deployment. Pulls a PRE-BUILT image from a registry — this
+# file does not build. The target host needs only Docker, this file, and a
+# .env: no source checkout, no Go toolchain.
+#
+# Usage on the host:
+#   cp .env.example .env   # fill in DISCORD_TOKEN (and DISCORD_GUILD_ID if used)
+#   docker compose -f docker-compose.prod.yml pull
+#   docker compose -f docker-compose.prod.yml up -d
+#
+# To publish a new image from a source checkout:
+#   docker build -t phuc16/wordchain-bot:latest .
+#   docker push phuc16/wordchain-bot:latest
+#
+# IMAGE_TAG pins the version, defaulting to `latest`. Prefer an immutable
+# tag in production (a date or git sha): with `latest` you cannot tell which
+# build is running, and a `pull` can silently swap the running code under a
+# restart.
+#
+# No ports, no volumes: this bot only talks to Discord's gateway outbound
+# (no inbound HTTP server), and all state is in-memory only for v1 — see
+# README's "Known limitations" section.
+#
+# No healthcheck: the bot exposes no HTTP health endpoint, and the runtime
+# image is distroless with no shell/curl/wget, so a CMD-SHELL probe isn't
+# possible without adding tooling to the image. Revisit if a /healthz
+# endpoint is ever added.
+
+services:
+  bot:
+    image: phuc16/wordchain-bot:${IMAGE_TAG:-latest}
+    # No `build:` key on purpose — the host deploys a published image rather
+    # than compiling. Build and push from a dev machine or CI.
+    pull_policy: always
+    restart: unless-stopped
+    env_file:
+      - .env

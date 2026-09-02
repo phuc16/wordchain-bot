@@ -61,6 +61,28 @@ make docker
 docker run --env-file .env wordchain-bot
 ```
 
+**Docker Compose (deploy lên server):**
+
+`docker-compose.prod.yml` deploy một image đã build sẵn từ registry — không
+build tại chỗ, host chỉ cần Docker + file này + `.env`.
+
+```bash
+cp .env.example .env   # điền DISCORD_TOKEN (và DISCORD_GUILD_ID nếu cần)
+docker compose -f docker-compose.prod.yml pull
+docker compose -f docker-compose.prod.yml up -d
+```
+
+Để publish image mới từ máy dev:
+
+```bash
+docker build -t phuc16/wordchain-bot:latest .
+docker push phuc16/wordchain-bot:latest
+```
+
+`IMAGE_TAG` ghim phiên bản (mặc định `latest`) — nên dùng tag cố định (ngày
+hoặc git sha) ở production thay vì `latest`, vì không biết build nào đang
+chạy và `pull` có thể âm thầm đổi code đang chạy khi restart.
+
 ## Cấu trúc project
 
 ```
