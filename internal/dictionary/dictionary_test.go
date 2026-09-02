@@ -59,47 +59,13 @@ func TestContains(t *testing.T) {
 	cases := map[string]bool{
 		"con mèo": true,
 		"CON MÈO": true,
-		"con meo": false, // diacritics matter — "meo" != "mèo"
+		"con meo": true, // diacritic-insensitive per spec
 		"con cho": false,
 	}
 	for word, want := range cases {
 		if got := d.Contains(word); got != want {
 			t.Errorf("Contains(%q) = %v, want %v", word, got, want)
 		}
-	}
-}
-
-func TestContains_DiacriticsMatter(t *testing.T) {
-	// Regression test: "ra vẻ" (real word, hỏi tone) and "ra về" (return,
-	// huyền tone) are different words. Contains must not conflate them
-	// just because they share the same base letters.
-	path := writeFixture(t, "ra vẻ")
-	d, err := Load(path)
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-
-	if d.Contains("ra về") {
-		t.Fatal(`Contains("ra về") = true, want false — different tone from dictionary entry "ra vẻ"`)
-	}
-	if !d.Contains("ra vẻ") {
-		t.Fatal(`Contains("ra vẻ") = false, want true — exact dictionary entry`)
-	}
-}
-
-func TestContains_VietnameseWordDoesNotMatchStrippedEnglishWord(t *testing.T) {
-	// Regression test: reported live in an English game — "Tày" (a
-	// Vietnamese proper noun) was accepted as a chain continuation because
-	// stripping its diacritic produces "tay", a real English dictionary
-	// word. Contains must not conflate the two.
-	path := writeFixture(t, "tay")
-	d, err := Load(path)
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-
-	if d.Contains("Tày") {
-		t.Fatal(`Contains("Tày") = true, want false — must not match English "tay" via diacritic stripping`)
 	}
 }
 

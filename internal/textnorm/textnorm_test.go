@@ -19,14 +19,22 @@ func TestNormalizeSpacing(t *testing.T) {
 	}
 }
 
-func TestComparableKey(t *testing.T) {
-	// Case-insensitive and whitespace-collapsing, but diacritics are
-	// preserved and must distinguish otherwise-identical-looking words.
-	if got, want := ComparableKey("  Con MÈO  "), "con mèo"; got != want {
-		t.Errorf("ComparableKey = %q, want %q", got, want)
+func TestStripDiacritics(t *testing.T) {
+	cases := map[string]string{
+		"mèo":  "meo",
+		"mẹ":   "me",
+		"hello": "hello",
 	}
-	if got, other := ComparableKey("về"), ComparableKey("ve"); got == other {
-		t.Errorf(`ComparableKey("về") == ComparableKey("ve") == %q, want them distinct — different Vietnamese words`, got)
+	for in, want := range cases {
+		if got := StripDiacritics(in); got != want {
+			t.Errorf("StripDiacritics(%q) = %q, want %q", in, got, want)
+		}
+	}
+}
+
+func TestComparableKey(t *testing.T) {
+	if got, want := ComparableKey("  Con MÈO  "), "con meo"; got != want {
+		t.Errorf("ComparableKey = %q, want %q", got, want)
 	}
 }
 

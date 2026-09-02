@@ -2,7 +2,14 @@ package textnorm
 
 import (
 	"strings"
+	"unicode"
+
+	"golang.org/x/text/runes"
+	"golang.org/x/text/transform"
+	"golang.org/x/text/unicode/norm"
 )
+
+var diacriticStripper = transform.Chain(norm.NFD, runes.Remove(runes.In(unicode.Mn)), norm.NFC)
 
 // NormalizeSpacing lowercases s and collapses/trims whitespace. It does not
 // touch diacritics — the result is still safe to use for display.
@@ -11,17 +18,21 @@ func NormalizeSpacing(s string) string {
 	return strings.Join(fields, " ")
 }
 
-// ComparableKey produces the normalized form used for chain-matching,
-// used-word lookups, and dictionary membership: lowercase, collapsed
-// whitespace. Diacritics are preserved and DO matter — Vietnamese words are
-// distinguished by tone mark (e.g. "về" [return] vs "ve" [cicada] vs "vẻ"
-// [appearance] are different words), and stripping them previously let
-// unrelated words falsely match (see the regression tests in
-// dictionary_test.go and engine_test.go for the specific bugs this caused,
-// including English words falsely matching diacritic-stripped Vietnamese
-// input, e.g. "Tày" matching "tay").
+// StripDiacritics removes combining diacritical marks (e.g. Vietnamese tone
+// marks) from s. Intended for comparison purposes only — never use the
+// result for display or storage.
+func StripDiacritics(s string) string {
+	result, _, err := transform.String(diacriticStripper, s)
+	if err != nil {
+		return s
+	}
+	return result
+}
+
+// ComparableKey produces the normalized form used for chain-matching and
+// used-word lookups: lowercase, collapsed whitespace, diacritics stripped.
 func ComparableKey(s string) string {
-	return NormalizeSpacing(s)
+	return StripDiacritics(NormalizeSpacing(s))
 }
 
 // Syllables splits an already-normalized (whitespace-collapsed) string into
