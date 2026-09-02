@@ -2,6 +2,7 @@ package wordchain
 
 import (
 	"fmt"
+	"time"
 
 	"github.com/phuc16/wordchain-bot/internal/dictionary"
 	"github.com/phuc16/wordchain-bot/internal/textnorm"
@@ -52,6 +53,7 @@ func Submit(g *Game, dict *dictionary.Dictionary, userID, raw string) SubmitResu
 	g.used[key] = struct{}{}
 	g.LastPlayerID = userID
 	g.Contributions[userID]++
+	g.LastActivityAt = time.Now()
 
 	return SubmitResult{Accepted: true}
 }

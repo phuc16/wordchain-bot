@@ -143,6 +143,29 @@ previous word remains the one to chain from.
   server, play a short VI game and a short EN game end-to-end, including at
   least one rejected submission of each rule type.
 
+## Idle Auto-Reset (added 2026-09-02)
+
+`Game.LastActivityAt` (a `time.Time`) is set on `NewGame` and refreshed on
+every *accepted* submission — rejected submissions do not count as
+activity. `Manager.CheckIdleGames(idleAfter time.Duration) []IdleReset`
+scans all active games under the Manager's existing lock and, for any where
+`time.Since(LastActivityAt) >= idleAfter`, atomically replaces it with a
+freshly-seeded game in the same `Language` (reusing the same reset-in-place
+logic `ResetGame` uses), returning one `IdleReset{ChannelID, EndedSummary,
+NewGame}` per channel reset.
+
+`internal/discord`'s `Client` runs a background goroutine (started in
+`Open`, stopped in `Close` via a `stopIdleCheck` channel) that calls
+`CheckIdleGames` every 30 seconds (`idleCheckInterval`) and posts a
+notification message in each affected channel — the ended game's summary
+followed by the new game's seed word. The 30s poll interval is independent
+of the idle threshold; it just bounds how late an auto-reset can fire after
+the threshold is actually crossed.
+
+Configurable via `IDLE_TIMEOUT_MINUTES` (default 5; `0` disables the
+feature entirely — `NewClient` skips starting the checker goroutine when
+the resulting duration is `<= 0`).
+
 ## Open Questions / Future Work (explicitly deferred)
 
 - Persisting game state across restarts (e.g. JSON snapshot on SIGTERM).

@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+	"time"
 
 	"github.com/phuc16/wordchain-bot/internal/dictionary"
 )
@@ -244,5 +245,46 @@ func TestGame_Summary(t *testing.T) {
 	}
 	if summary.Contributions["user-a"] != 1 || summary.Contributions["user-b"] != 1 {
 		t.Errorf("Contributions = %v, want each contributor at 1", summary.Contributions)
+	}
+}
+
+func TestNewGame_SetsInitialActivity(t *testing.T) {
+	before := time.Now()
+	g := NewGame("chan-1", LanguageVI, "con mèo")
+	after := time.Now()
+
+	if g.LastActivityAt.Before(before) || g.LastActivityAt.After(after) {
+		t.Errorf("LastActivityAt = %v, want between %v and %v", g.LastActivityAt, before, after)
+	}
+}
+
+func TestSubmit_AcceptedUpdatesLastActivity(t *testing.T) {
+	dict := fixtureDict(t, "con mèo", "mèo béo")
+	g := NewGame("chan-1", LanguageVI, "con mèo")
+	g.LastActivityAt = time.Now().Add(-10 * time.Minute) // simulate an idle game
+
+	result := Submit(g, dict, "user-a", "mèo béo")
+	if !result.Accepted {
+		t.Fatalf("setup: expected accepted, got rejected: %s", result.Reason)
+	}
+
+	if time.Since(g.LastActivityAt) > time.Second {
+		t.Errorf("LastActivityAt = %v, want it refreshed to ~now on accepted submission", g.LastActivityAt)
+	}
+}
+
+func TestSubmit_RejectedDoesNotUpdateLastActivity(t *testing.T) {
+	dict := fixtureDict(t, "con mèo")
+	g := NewGame("chan-1", LanguageVI, "con mèo")
+	stale := time.Now().Add(-10 * time.Minute)
+	g.LastActivityAt = stale
+
+	result := Submit(g, dict, "user-a", "mèo hoang") // not in dictionary
+	if result.Accepted {
+		t.Fatal("setup: expected rejection")
+	}
+
+	if !g.LastActivityAt.Equal(stale) {
+		t.Errorf("LastActivityAt changed on a rejected submission, want unchanged at %v, got %v", stale, g.LastActivityAt)
 	}
 }

@@ -4,6 +4,7 @@ import (
 	"errors"
 	"math/rand"
 	"sync"
+	"time"
 
 	"github.com/phuc16/wordchain-bot/internal/dictionary"
 )
@@ -86,14 +87,48 @@ func (m *Manager) ResetGame(channelID string) (Summary, *Game, error) {
 	if !active {
 		return Summary{}, nil, ErrNoActiveGame
 	}
-	summary := oldGame.Summary()
+	summary, newGame := m.resetLocked(channelID, oldGame)
+	return summary, newGame, nil
+}
 
+// resetLocked replaces channelID's game with a freshly-seeded one in the
+// same Language, returning the ended game's summary and the new game.
+// Callers must hold m.mu.
+func (m *Manager) resetLocked(channelID string, oldGame *Game) (Summary, *Game) {
+	summary := oldGame.Summary()
 	dict := m.dicts[oldGame.Language]
 	seed := dict.Random(m.rng)
 	newGame := NewGame(channelID, oldGame.Language, seed)
 	m.games[channelID] = newGame
+	return summary, newGame
+}
 
-	return summary, newGame, nil
+// IdleReset describes one channel's game that CheckIdleGames auto-reset
+// due to inactivity.
+type IdleReset struct {
+	ChannelID    string
+	EndedSummary Summary
+	NewGame      *Game
+}
+
+// CheckIdleGames scans all active games and resets any with no accepted
+// submission for at least idleAfter, seeding a fresh game in the same
+// Language. Returns one IdleReset per channel that was reset; callers are
+// expected to notify each channel (e.g. post a Discord message).
+func (m *Manager) CheckIdleGames(idleAfter time.Duration) []IdleReset {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+
+	var resets []IdleReset
+	now := time.Now()
+	for channelID, game := range m.games {
+		if now.Sub(game.LastActivityAt) < idleAfter {
+			continue
+		}
+		summary, newGame := m.resetLocked(channelID, game)
+		resets = append(resets, IdleReset{ChannelID: channelID, EndedSummary: summary, NewGame: newGame})
+	}
+	return resets
 }
 
 // HasActiveGame reports whether channelID currently has a running game.

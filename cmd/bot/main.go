@@ -41,7 +41,7 @@ func main() {
 	rng := rand.New(rand.NewSource(time.Now().UnixNano()))
 	manager := wordchain.NewManager(viDict, enDict, rng)
 
-	client, err := discord.NewClient(cfg.DiscordToken, cfg.DiscordGuildID, manager)
+	client, err := discord.NewClient(cfg.DiscordToken, cfg.DiscordGuildID, manager, cfg.IdleTimeoutMinutes)
 	if err != nil {
 		log.Fatal().Err(err).Msg("failed to create discord client")
 	}

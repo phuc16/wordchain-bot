@@ -1,6 +1,10 @@
 package wordchain
 
-import "github.com/phuc16/wordchain-bot/internal/textnorm"
+import (
+	"time"
+
+	"github.com/phuc16/wordchain-bot/internal/textnorm"
+)
 
 // Language identifies which chaining ruleset and dictionary a game uses.
 type Language string
@@ -12,22 +16,24 @@ const (
 
 // Game holds all state for one active word-chain game in one channel.
 type Game struct {
-	ChannelID     string
-	Language      Language
-	Chain         []string
-	used          map[string]struct{}
-	LastPlayerID  string
-	Contributions map[string]int
+	ChannelID      string
+	Language       Language
+	Chain          []string
+	used           map[string]struct{}
+	LastPlayerID   string
+	Contributions  map[string]int
+	LastActivityAt time.Time // updated on each accepted submission; used for idle-reset
 }
 
 // NewGame creates a new game seeded with the given first word.
 func NewGame(channelID string, lang Language, seedWord string) *Game {
 	return &Game{
-		ChannelID:     channelID,
-		Language:      lang,
-		Chain:         []string{seedWord},
-		used:          map[string]struct{}{textnorm.ComparableKey(seedWord): {}},
-		Contributions: make(map[string]int),
+		ChannelID:      channelID,
+		Language:       lang,
+		Chain:          []string{seedWord},
+		used:           map[string]struct{}{textnorm.ComparableKey(seedWord): {}},
+		Contributions:  make(map[string]int),
+		LastActivityAt: time.Now(),
 	}
 }
 

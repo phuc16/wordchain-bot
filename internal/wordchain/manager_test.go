@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+	"time"
 
 	"github.com/phuc16/wordchain-bot/internal/dictionary"
 )
@@ -179,5 +180,55 @@ func TestManager_ResetGame_OtherChannelsUnaffected(t *testing.T) {
 
 	if !m.HasActiveGame("chan-2") {
 		t.Error("expected chan-2's game to be unaffected by resetting chan-1")
+	}
+}
+
+func TestManager_CheckIdleGames_ResetsExpiredGames(t *testing.T) {
+	m := testManager(t)
+	if _, err := m.StartGame("chan-1", LanguageVI); err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	m.games["chan-1"].LastActivityAt = time.Now().Add(-10 * time.Minute)
+
+	resets := m.CheckIdleGames(5 * time.Minute)
+
+	if len(resets) != 1 {
+		t.Fatalf("len(resets) = %d, want 1", len(resets))
+	}
+	if resets[0].ChannelID != "chan-1" {
+		t.Errorf("ChannelID = %q, want %q", resets[0].ChannelID, "chan-1")
+	}
+	if resets[0].EndedSummary.ChainLength != 1 {
+		t.Errorf("EndedSummary.ChainLength = %d, want 1", resets[0].EndedSummary.ChainLength)
+	}
+	if resets[0].NewGame.Language != LanguageVI {
+		t.Errorf("NewGame.Language = %q, want %q", resets[0].NewGame.Language, LanguageVI)
+	}
+	if !m.HasActiveGame("chan-1") {
+		t.Error("expected a fresh active game in chan-1 after idle reset")
+	}
+}
+
+func TestManager_CheckIdleGames_LeavesActiveGamesAlone(t *testing.T) {
+	m := testManager(t)
+	if _, err := m.StartGame("chan-1", LanguageVI); err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	// LastActivityAt defaults to "now" from StartGame — well within the window.
+
+	resets := m.CheckIdleGames(5 * time.Minute)
+
+	if len(resets) != 0 {
+		t.Errorf("resets = %v, want none — game is not idle", resets)
+	}
+}
+
+func TestManager_CheckIdleGames_NoActiveGames(t *testing.T) {
+	m := testManager(t)
+
+	resets := m.CheckIdleGames(5 * time.Minute)
+
+	if len(resets) != 0 {
+		t.Errorf("resets = %v, want none — no games running", resets)
 	}
 }
