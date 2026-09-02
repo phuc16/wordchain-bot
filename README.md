@@ -19,7 +19,9 @@ Bot Discord chơi trò nối từ (tiếng Việt và tiếng Anh).
 - **Tiếng Việt**: mỗi từ gồm đúng 2 âm tiết; âm tiết đầu của từ mới phải
   trùng với âm tiết cuối của từ trước đó (vd: `con mèo` → `mèo béo`).
 - **English**: chữ cái đầu của từ mới phải trùng với chữ cái cuối của từ
-  trước đó (e.g. `apple` → `elephant`).
+  trước đó (e.g. `apple` → `elephant`). Từ tiếng Anh không được chứa dấu —
+  tiếng Việt có dấu (vd: `Tày`) luôn bị từ chối trong ván English, kể cả
+  khi bỏ dấu trùng với một từ tiếng Anh có thật.
 - Từ đã dùng trong ván không được dùng lại.
 - Người chơi không được nối 2 lần liên tiếp — phải có người khác nối giữa
   chừng.

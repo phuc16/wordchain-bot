@@ -183,6 +183,19 @@ sources are headword dictionaries, and compositional Vietnamese phrases
 that aren't lexicalized as standalone entries (e.g. "xát muối") won't
 appear in any dictionary-based source. See Open Questions below.
 
+## English Mode Requires Pure ASCII (added 2026-09-02)
+
+Diacritic-insensitive comparison (`ComparableKey`, restored by the
+2026-09-02 revert above) is intentionally **language-scoped**, not global:
+it applies to Vietnamese matching, but English mode additionally rejects
+any submission containing a non-ASCII character before chain-matching or
+dictionary lookup even run (`validateENChain` in `internal/wordchain/engine.go`,
+via an `isASCII` guard). This closes the specific reported case where
+`"Tày"` (a Vietnamese proper noun) was accepted in an English game because
+stripping its diacritic produces `"tay"`, a real — if obscure — English
+dictionary word. Vietnamese mode is unaffected: `"ra về"` still chains to
+`"ve vãn"` exactly as before.
+
 ## Open Questions / Future Work (explicitly deferred)
 
 - Persisting game state across restarts (e.g. JSON snapshot on SIGTERM).

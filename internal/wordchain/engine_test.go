@@ -142,6 +142,26 @@ func TestSubmit_EN_WrongStartingLetter(t *testing.T) {
 	}
 }
 
+func TestSubmit_EN_RejectsDiacritics(t *testing.T) {
+	// Regression test: reported live — "Tày" (a Vietnamese proper noun) was
+	// accepted in an English game because stripping its diacritic produces
+	// "tay", a real English dictionary word. Even though "Tày" would
+	// otherwise chain-match (starts with the letter the previous word ends
+	// in) and "tay" is in the dictionary, English submissions must be
+	// rejected outright if they contain any non-ASCII character.
+	dict := fixtureDict(t, "elephant", "tay")
+	g := NewGame("chan-1", LanguageEN, "elephant") // ends in "t"
+
+	result := Submit(g, dict, "user-a", "Tày")
+
+	if result.Accepted {
+		t.Fatal(`expected rejection: "Tày" contains a diacritic and must not be accepted as English`)
+	}
+	if len(g.Chain) != 1 {
+		t.Errorf("Chain should be unchanged on rejection, got %v", g.Chain)
+	}
+}
+
 func TestSubmit_RejectionReasons(t *testing.T) {
 	t.Run("same player", func(t *testing.T) {
 		dict := fixtureDict(t, "con mèo", "mèo béo")

@@ -3,6 +3,7 @@ package wordchain
 import (
 	"fmt"
 	"time"
+	"unicode"
 
 	"github.com/phuc16/wordchain-bot/internal/dictionary"
 	"github.com/phuc16/wordchain-bot/internal/textnorm"
@@ -74,6 +75,15 @@ func validateVIChain(prev, candidate string) (reason string, ok bool) {
 }
 
 func validateENChain(prev, candidate string) (reason string, ok bool) {
+	// English words are plain ASCII. Unlike Vietnamese mode, diacritics
+	// must NOT be silently stripped for comparison here — a non-ASCII
+	// submission is rejected outright, regardless of what it would strip
+	// down to (e.g. "Tày" strips to "tay", a real English word, but "Tày"
+	// itself is not English and must not be accepted).
+	if !isASCII(candidate) {
+		return "❌ Từ tiếng Anh không được chứa dấu.", false
+	}
+
 	prevLast, _ := textnorm.LastRune(textnorm.ComparableKey(prev))
 	newFirst, _ := textnorm.FirstRune(textnorm.ComparableKey(candidate))
 	if newFirst != prevLast {
@@ -81,4 +91,13 @@ func validateENChain(prev, candidate string) (reason string, ok bool) {
 	}
 
 	return "", true
+}
+
+func isASCII(s string) bool {
+	for _, r := range s {
+		if r > unicode.MaxASCII {
+			return false
+		}
+	}
+	return true
 }
