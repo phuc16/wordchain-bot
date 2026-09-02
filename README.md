@@ -124,3 +124,6 @@ chạy và `pull` có thể âm thầm đổi code đang chạy khi restart.
 - Chưa có điểm số/leaderboard lâu dài.
 - Chưa hỗ trợ chế độ chơi theo lượt nghiêm ngặt (hiện tại là chơi tự do,
   ai cũng có thể nối bất cứ lúc nào).
+- Từ điển tiếng Việt (xem `data/SOURCES.md`) là tổng hợp nhiều từ điển gốc,
+  không phải kho ngữ liệu đầy đủ — một số cụm từ ghép hợp lý về ngữ nghĩa
+  nhưng không phải mục từ điển chuẩn (vd: "xát muối") có thể bị từ chối.

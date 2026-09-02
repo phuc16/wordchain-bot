@@ -166,8 +166,29 @@ Configurable via `IDLE_TIMEOUT_MINUTES` (default 5; `0` disables the
 feature entirely — `NewClient` skips starting the checker goroutine when
 the resulting duration is `<= 0`).
 
+## Vietnamese Dictionary Update (added 2026-09-02)
+
+`data/words_vi.txt` was widened from a single source to two, merged and
+deduplicated: the existing [Hồ Ngọc Đức dictionary](http://www.informatik.uni-leipzig.de/~duc/software/misc/wordlist.html)
+(via `duyet/vietnamese-wordlist`'s `Viet74K.txt` mirror) plus Vietnamese
+Wiktionary (via `undertheseanlp/dictionary`'s aggregation), both filtered to
+2-syllable letters-only entries with the same strict regex established for
+the original Task 3 cleanup. Net effect: 48,448 → 50,769 entries (+2,321,
++4.8%). A third available source (`tudientv`) was excluded — its own
+provenance is listed as unknown authorship, which doesn't meet a
+"trustable source" bar. Full attribution and license notes: `data/SOURCES.md`.
+
+This does not, and cannot, make the dictionary complete: both merged
+sources are headword dictionaries, and compositional Vietnamese phrases
+that aren't lexicalized as standalone entries (e.g. "xát muối") won't
+appear in any dictionary-based source. See Open Questions below.
+
 ## Open Questions / Future Work (explicitly deferred)
 
 - Persisting game state across restarts (e.g. JSON snapshot on SIGTERM).
 - Point/score system and leaderboards.
 - Strict turn-order mode as an alternative to free-for-all.
+- Handling compositional phrases the dictionary sources don't lexicalize as
+  standalone headwords (e.g. "xát muối") — no static dictionary merge fully
+  solves this; would need either per-syllable validation instead of whole-
+  phrase lookup, or a moderator-driven live wordlist patch command.
