@@ -105,17 +105,30 @@ func TestSubmit_NotInDictionary(t *testing.T) {
 	}
 }
 
-func TestSubmit_VI_DiacriticInsensitiveMatch(t *testing.T) {
+func TestSubmit_VI_DiacriticsMatter(t *testing.T) {
+	// Regression test: "về" (return) and "ve" (cicada) are different
+	// Vietnamese words distinguished only by tone mark. Comparisons must
+	// be diacritic-sensitive, or unrelated words falsely chain/match.
 	dict := fixtureDict(t, "con mèo", "mèo béo")
 	g := NewGame("chan-1", LanguageVI, "con mèo")
 
-	result := Submit(g, dict, "user-a", "meo beo") // no diacritics, still matches "mèo béo"
+	result := Submit(g, dict, "user-a", "meo beo") // no diacritics — must NOT match "mèo béo"
 
-	if !result.Accepted {
-		t.Fatalf("expected diacritic-insensitive match to be accepted, got: %s", result.Reason)
+	if result.Accepted {
+		t.Fatal("expected rejection: \"meo beo\" has no diacritics and must not match \"mèo béo\"")
 	}
-	if g.Chain[1] != "meo beo" {
-		t.Errorf("Chain should preserve the submitted display form, got %v", g.Chain)
+}
+
+func TestSubmit_VI_ToneMarkDistinguishesChain(t *testing.T) {
+	// Exact reported bug: "về" (huyền tone, return) chained by "ve" (no
+	// tone, cicada) as if they were the same syllable. They must not be.
+	dict := fixtureDict(t, "ra vẻ", "ve vãn")
+	g := NewGame("chan-1", LanguageVI, "ra về") // seeded directly, bypassing dictionary check
+
+	result := Submit(g, dict, "user-a", "ve vãn")
+
+	if result.Accepted {
+		t.Fatal(`expected rejection: "về" (huyền) must not chain-match "ve" (no tone)`)
 	}
 }
 
@@ -165,7 +178,7 @@ func TestSubmit_RejectionReasons(t *testing.T) {
 
 		result := Submit(g, dict, "user-a", "béo bụng")
 
-		want := "❌ Từ phải bắt đầu bằng \"meo\"."
+		want := "❌ Từ phải bắt đầu bằng \"mèo\"."
 		if result.Reason != want {
 			t.Errorf("Reason = %q, want %q", result.Reason, want)
 		}

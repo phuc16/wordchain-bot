@@ -5,7 +5,6 @@ go 1.23
 require (
 	github.com/bwmarrin/discordgo v0.29.0
 	github.com/rs/zerolog v1.35.1
-	golang.org/x/text v0.21.0
 )
 
 require (

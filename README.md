@@ -105,7 +105,7 @@ chạy và `pull` có thể âm thầm đổi code đang chạy khi restart.
 ├── cmd/bot/              # Entry point
 ├── internal/
 │   ├── config/           # Cấu hình từ biến môi trường
-│   ├── textnorm/         # Chuẩn hoá/so khớp chuỗi (bỏ dấu, tách âm tiết)
+│   ├── textnorm/         # Chuẩn hoá/so khớp chuỗi (viết thường, tách âm tiết)
 │   ├── dictionary/       # Nạp và tra cứu từ điển VI/EN
 │   ├── wordchain/        # Logic game (state + luật chơi), không phụ thuộc Discord
 │   └── discord/          # Slash command + xử lý tin nhắn

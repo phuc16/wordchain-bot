@@ -78,8 +78,18 @@ is a handful of KB even with many concurrent games.
 Once a game is active in a channel, every non-bot message in that channel is
 treated as a word submission (unless it's empty / embeds-or-attachment-only
 with no text). Submissions are normalized (trim, lowercase, collapse
-whitespace; diacritics are stripped only for comparison, never for storage or
-display) and validated in this order:
+whitespace) and validated in this order:
+
+> **Revision (2026-09-02):** the original version of this spec stripped
+> diacritics before comparison, intending to be forgiving of players typing
+> without accents. Live play showed this was wrong: Vietnamese tone marks
+> distinguish different words (`về` "return" vs `ve` "cicada" vs `vẻ`
+> "appearance"), so stripping them let unrelated words falsely chain-match
+> and let dictionary lookups conflate distinct words — including a
+> Vietnamese proper noun (`Tày`) matching an unrelated English dictionary
+> entry (`tay`) purely because its diacritic was stripped. Comparison is now
+> diacritic-sensitive everywhere (chain matching, used-word tracking,
+> dictionary lookup); only case and whitespace are normalized.
 
 1. **Same player twice in a row** → rejected. The player who submitted the
    previous word cannot submit the next one; someone else must go in between.
@@ -131,8 +141,9 @@ previous word remains the one to chain from.
 - `internal/wordchain`: table-driven unit tests — valid chain continuation
   (VI syllable + EN letter), rejected repeat word, rejected same-player-twice,
   rejected non-dictionary word, rejected wrong-starting-syllable/letter,
-  case/diacritic-insensitive matching, stop-game summary correctness (chain
-  length, per-player counts).
+  case-insensitive matching, diacritic-sensitive matching (tone marks must
+  distinguish otherwise-identical-looking words), stop-game summary
+  correctness (chain length, per-player counts).
 - `internal/dictionary`: load success/failure, lookup, random-word seeding
   (deterministic via injected rand source for tests).
 - `internal/discord`: thin adapter, covered lightly with discordgo struct
