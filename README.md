@@ -79,6 +79,21 @@ docker build -t phuc16/wordchain-bot:latest .
 docker push phuc16/wordchain-bot:latest
 ```
 
+**Build từ máy Apple Silicon (arm64) để deploy lên server amd64:**
+
+`docker buildx build --platform linux/amd64` chạy toàn bộ build (kể cả
+`go mod download`) qua QEMU giả lập — việc này bị crash gần như chắc chắn
+(Go runtime segfault khi resolve DNS trong môi trường giả lập, không phải
+lỗi code). Dùng target Make riêng để tránh giả lập hoàn toàn: compile
+native trên máy host (Go cross-compile không cần QEMU) rồi chỉ đóng gói
+binary đã build sẵn vào image bằng `Dockerfile.crossbuild`:
+
+```bash
+make docker-push-amd64
+# hoặc chỉ định image/tag khác:
+make docker-push-amd64 IMAGE=phuc16/wordchain-bot TAG=20260902-abc1234
+```
+
 `IMAGE_TAG` ghim phiên bản (mặc định `latest`) — nên dùng tag cố định (ngày
 hoặc git sha) ở production thay vì `latest`, vì không biết build nào đang
 chạy và `pull` có thể âm thầm đổi code đang chạy khi restart.

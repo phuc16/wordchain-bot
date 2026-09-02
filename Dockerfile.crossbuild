@@ -1,0 +1,26 @@
+# Cross-architecture release build. Use this instead of `Dockerfile` when
+# building on a host whose native architecture differs from the deployment
+# target (e.g. building linux/amd64 on an Apple Silicon Mac).
+#
+# Why a separate file: `docker buildx build --platform linux/amd64` on an
+# arm64 host runs the *entire* build under QEMU emulation, including
+# `go mod download`'s network/DNS resolution — which reliably crashes Go's
+# runtime under QEMU (SIGSEGV in the DNS resolver goroutines, reproduced
+# with both Alpine/musl and Debian/glibc golang base images; not a code bug,
+# a QEMU/Go-runtime interaction). Go can cross-compile natively without
+# QEMU at all, so this file skips running any target-arch binary during the
+# build: compile on the host first, then have Docker only COPY the result
+# into distroless (COPY never executes anything, so no emulation is needed
+# even when --platform targets a foreign architecture).
+#
+# Usage (see Makefile's `docker-push-amd64` target for the full sequence):
+#   GOOS=linux GOARCH=amd64 CGO_ENABLED=0 go build -ldflags="-s -w" \
+#     -o bin/wordchain-bot-linux-amd64 ./cmd/bot
+#   docker buildx build --platform linux/amd64 -f Dockerfile.crossbuild \
+#     -t phuc16/wordchain-bot:latest --push .
+
+FROM gcr.io/distroless/static-debian12
+WORKDIR /
+COPY bin/wordchain-bot-linux-amd64 /wordchain-bot
+COPY data /data
+ENTRYPOINT ["/wordchain-bot"]
