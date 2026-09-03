@@ -11,18 +11,21 @@ import (
 
 // Client wraps a discordgo session and wires it to a wordchain.Manager.
 type Client struct {
-	session       *discordgo.Session
-	guildID       string
-	manager       *wordchain.Manager
-	command       *discordgo.ApplicationCommand
-	idleAfter     time.Duration
-	stopIdleCheck chan struct{}
+	session          *discordgo.Session
+	guildID          string
+	manager          *wordchain.Manager
+	command          *discordgo.ApplicationCommand
+	idleAfter        time.Duration
+	viHardResetAfter time.Duration
+	stopIdleCheck    chan struct{}
 }
 
 // NewClient creates a Client and registers its event handlers. It does not
 // open the connection or register slash commands yet — call Open for that.
-// idleTimeoutMinutes <= 0 disables auto-reset of idle games.
-func NewClient(token, guildID string, manager *wordchain.Manager, idleTimeoutMinutes int) (*Client, error) {
+// idleTimeoutMinutes <= 0 disables auto-reset of idle-but-still-chainable
+// games. viHardResetMinutes <= 0 disables the Vietnamese-only hard-reset
+// fallback (see wordchain.Manager.CheckIdleGames).
+func NewClient(token, guildID string, manager *wordchain.Manager, idleTimeoutMinutes, viHardResetMinutes int) (*Client, error) {
 	session, err := discordgo.New("Bot " + token)
 	if err != nil {
 		return nil, fmt.Errorf("create discordgo session: %w", err)
@@ -30,11 +33,12 @@ func NewClient(token, guildID string, manager *wordchain.Manager, idleTimeoutMin
 	session.Identify.Intents = discordgo.IntentsGuildMessages | discordgo.IntentMessageContent
 
 	c := &Client{
-		session:       session,
-		guildID:       guildID,
-		manager:       manager,
-		idleAfter:     time.Duration(idleTimeoutMinutes) * time.Minute,
-		stopIdleCheck: make(chan struct{}),
+		session:          session,
+		guildID:          guildID,
+		manager:          manager,
+		idleAfter:        time.Duration(idleTimeoutMinutes) * time.Minute,
+		viHardResetAfter: time.Duration(viHardResetMinutes) * time.Minute,
+		stopIdleCheck:    make(chan struct{}),
 	}
 	session.AddHandler(c.onInteractionCreate)
 	session.AddHandler(c.onMessageCreate)
@@ -56,7 +60,7 @@ func (c *Client) Open() error {
 	}
 	c.command = cmd
 
-	go c.runIdleChecker(c.idleAfter, c.stopIdleCheck)
+	go c.runIdleChecker(c.idleAfter, c.viHardResetAfter, c.stopIdleCheck)
 
 	return nil
 }

@@ -18,6 +18,7 @@ func TestLoadFromEnv_Defaults(t *testing.T) {
 	t.Setenv("VI_WORDLIST_PATH", "")
 	t.Setenv("EN_WORDLIST_PATH", "")
 	t.Setenv("IDLE_TIMEOUT_MINUTES", "")
+	t.Setenv("VI_HARD_RESET_MINUTES", "")
 
 	cfg, err := LoadFromEnv()
 	if err != nil {
@@ -37,6 +38,9 @@ func TestLoadFromEnv_Defaults(t *testing.T) {
 	}
 	if cfg.IdleTimeoutMinutes != 5 {
 		t.Errorf("IdleTimeoutMinutes = %d, want 5", cfg.IdleTimeoutMinutes)
+	}
+	if cfg.VIHardResetMinutes != 60 {
+		t.Errorf("VIHardResetMinutes = %d, want 60", cfg.VIHardResetMinutes)
 	}
 }
 
@@ -60,6 +64,7 @@ func TestLoadFromEnv_Overrides(t *testing.T) {
 	t.Setenv("VI_WORDLIST_PATH", "/custom/vi.txt")
 	t.Setenv("EN_WORDLIST_PATH", "/custom/en.txt")
 	t.Setenv("IDLE_TIMEOUT_MINUTES", "10")
+	t.Setenv("VI_HARD_RESET_MINUTES", "120")
 
 	cfg, err := LoadFromEnv()
 	if err != nil {
@@ -79,5 +84,8 @@ func TestLoadFromEnv_Overrides(t *testing.T) {
 	}
 	if cfg.IdleTimeoutMinutes != 10 {
 		t.Errorf("IdleTimeoutMinutes = %d, want 10", cfg.IdleTimeoutMinutes)
+	}
+	if cfg.VIHardResetMinutes != 120 {
+		t.Errorf("VIHardResetMinutes = %d, want 120", cfg.VIHardResetMinutes)
 	}
 }

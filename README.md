@@ -16,6 +16,10 @@ Bot Discord chơi trò nối từ (tiếng Việt và tiếng Anh).
   thúc và một ván mới cùng ngôn ngữ bắt đầu ngay, kèm thông báo trong kênh.
   Nếu từ cuối vẫn còn có thể nối được, ván sẽ không bị reset dù đã im lặng
   lâu. Đặt `IDLE_TIMEOUT_MINUTES=0` để tắt hoàn toàn.
+- Riêng ván tiếng Việt còn có mốc dự phòng `VI_HARD_RESET_MINUTES` (mặc
+  định 60): nếu quá lâu (mặc định 1 tiếng) mà không ai nối đúng, ván sẽ tự
+  reset **dù từ cuối vẫn còn có thể nối được**. Không áp dụng cho ván
+  tiếng Anh. Đặt `VI_HARD_RESET_MINUTES=0` để tắt.
 
 ## Luật chơi
 

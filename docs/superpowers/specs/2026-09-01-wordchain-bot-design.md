@@ -210,6 +210,28 @@ stripping its diacritic produces `"tay"`, a real — if obscure — English
 dictionary word. Vietnamese mode is unaffected: `"ra về"` still chains to
 `"ve vãn"` exactly as before.
 
+## Vietnamese-Only Hard-Reset Fallback (added 2026-09-03)
+
+`CanChain`-gated idle reset (above) can leave a Vietnamese game open
+indefinitely as long as *some* dictionary continuation remains, even if no
+human has actually found it in a very long time. `Manager.CheckIdleGames`
+now takes a second parameter, `viHardResetAfter time.Duration`: for
+`LanguageVI` games only, if `time.Since(LastActivityAt) >= viHardResetAfter`
+the game resets unconditionally, bypassing `CanChain` entirely. English
+games never hit this path regardless of how idle they are — only the
+existing `idleAfter` + `CanChain` "stuck" condition applies to them.
+
+`IdleReset` gained a `Reason` field (`IdleResetStuck` | `IdleResetHardTimeout`)
+so `internal/discord`'s notification message can explain which condition
+fired. `internal/discord.Client.runIdleChecker` now takes both durations
+and only fully no-ops when *both* are `<= 0`.
+
+Configurable via `VI_HARD_RESET_MINUTES` (default 60; `0` disables).
+Verified end-to-end against the real dictionaries: a VI game seeded from
+the real 50k-word dictionary (`CanChain` = true, genuinely still
+continuable) still resets once past the hard-reset threshold; an EN game
+in the identical idle state does not.
+
 ## Open Questions / Future Work (explicitly deferred)
 
 - Persisting game state across restarts (e.g. JSON snapshot on SIGTERM).

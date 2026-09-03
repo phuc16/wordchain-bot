@@ -219,7 +219,7 @@ func TestManager_CheckIdleGames_ResetsDeadEndGames(t *testing.T) {
 	}
 	m.games["chan-1"].LastActivityAt = time.Now().Add(-10 * time.Minute)
 
-	resets := m.CheckIdleGames(5 * time.Minute)
+	resets := m.CheckIdleGames(5*time.Minute, 0)
 
 	if len(resets) != 1 {
 		t.Fatalf("len(resets) = %d, want 1", len(resets))
@@ -232,6 +232,9 @@ func TestManager_CheckIdleGames_ResetsDeadEndGames(t *testing.T) {
 	}
 	if resets[0].NewGame.Language != LanguageVI {
 		t.Errorf("NewGame.Language = %q, want %q", resets[0].NewGame.Language, LanguageVI)
+	}
+	if resets[0].Reason != IdleResetStuck {
+		t.Errorf("Reason = %q, want %q", resets[0].Reason, IdleResetStuck)
 	}
 	if !m.HasActiveGame("chan-1") {
 		t.Error("expected a fresh active game in chan-1 after idle reset")
@@ -247,7 +250,7 @@ func TestManager_CheckIdleGames_LeavesChainableGamesAlone(t *testing.T) {
 	}
 	m.games["chan-1"].LastActivityAt = time.Now().Add(-10 * time.Minute)
 
-	resets := m.CheckIdleGames(5 * time.Minute)
+	resets := m.CheckIdleGames(5*time.Minute, 0)
 
 	if len(resets) != 0 {
 		t.Errorf("resets = %v, want none — \"mèo béo\" is still a valid, unused continuation", resets)
@@ -264,7 +267,7 @@ func TestManager_CheckIdleGames_LeavesActiveGamesAlone(t *testing.T) {
 	}
 	// LastActivityAt defaults to "now" from StartGame — well within the window.
 
-	resets := m.CheckIdleGames(5 * time.Minute)
+	resets := m.CheckIdleGames(5*time.Minute, 0)
 
 	if len(resets) != 0 {
 		t.Errorf("resets = %v, want none — game is not idle", resets)
@@ -274,9 +277,57 @@ func TestManager_CheckIdleGames_LeavesActiveGamesAlone(t *testing.T) {
 func TestManager_CheckIdleGames_NoActiveGames(t *testing.T) {
 	m := testManager(t)
 
-	resets := m.CheckIdleGames(5 * time.Minute)
+	resets := m.CheckIdleGames(5*time.Minute, 0)
 
 	if len(resets) != 0 {
 		t.Errorf("resets = %v, want none — no games running", resets)
+	}
+}
+
+func TestManager_CheckIdleGames_VIHardResetOverridesChainable(t *testing.T) {
+	// The user's exact requirement: a Vietnamese-only fallback that resets
+	// past viHardResetAfter even if a continuation is still theoretically
+	// possible.
+	m := testManager(t) // VI: "con mèo", "mèo béo" — a continuation exists
+	if _, err := m.StartGame("chan-1", LanguageVI); err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	m.games["chan-1"].LastActivityAt = time.Now().Add(-90 * time.Minute)
+
+	resets := m.CheckIdleGames(5*time.Minute, 60*time.Minute)
+
+	if len(resets) != 1 {
+		t.Fatalf("len(resets) = %d, want 1 — VI hard-reset threshold exceeded", len(resets))
+	}
+	if resets[0].Reason != IdleResetHardTimeout {
+		t.Errorf("Reason = %q, want %q", resets[0].Reason, IdleResetHardTimeout)
+	}
+}
+
+func TestManager_CheckIdleGames_HardResetDoesNotApplyToEnglish(t *testing.T) {
+	m := testManager(t) // EN: "apple", "elephant" — a continuation exists
+	if _, err := m.StartGame("chan-1", LanguageEN); err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	m.games["chan-1"].LastActivityAt = time.Now().Add(-90 * time.Minute)
+
+	resets := m.CheckIdleGames(5*time.Minute, 60*time.Minute)
+
+	if len(resets) != 0 {
+		t.Errorf("resets = %v, want none — hard-reset fallback is Vietnamese-only", resets)
+	}
+}
+
+func TestManager_CheckIdleGames_VIHardResetDisabledWhenZero(t *testing.T) {
+	m := testManager(t)
+	if _, err := m.StartGame("chan-1", LanguageVI); err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	m.games["chan-1"].LastActivityAt = time.Now().Add(-24 * time.Hour)
+
+	resets := m.CheckIdleGames(5*time.Minute, 0)
+
+	if len(resets) != 0 {
+		t.Errorf("resets = %v, want none — viHardResetAfter=0 disables the fallback", resets)
 	}
 }

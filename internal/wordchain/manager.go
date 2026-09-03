@@ -103,37 +103,63 @@ func (m *Manager) resetLocked(channelID string, oldGame *Game) (Summary, *Game) 
 	return summary, newGame
 }
 
+// IdleResetReason identifies why CheckIdleGames reset a given game.
+type IdleResetReason string
+
+const (
+	// IdleResetStuck: idle past idleAfter AND no dictionary word could
+	// still continue the chain (CanChain returned false).
+	IdleResetStuck IdleResetReason = "stuck"
+	// IdleResetHardTimeout: idle past the Vietnamese-only hard-reset
+	// threshold, regardless of whether a continuation is still possible.
+	IdleResetHardTimeout IdleResetReason = "timeout"
+)
+
 // IdleReset describes one channel's game that CheckIdleGames auto-reset
 // due to inactivity.
 type IdleReset struct {
 	ChannelID    string
 	EndedSummary Summary
 	NewGame      *Game
+	Reason       IdleResetReason
 }
 
-// CheckIdleGames scans all active games and resets any that are BOTH idle
-// (no accepted submission for at least idleAfter) AND genuinely stuck (no
-// dictionary word could still validly continue the current chain, per
-// CanChain) — an idle game whose last word can still be chained is left
-// running, since the puzzle isn't actually unsolvable yet. Resets seed a
-// fresh game in the same Language. Returns one IdleReset per channel that
-// was reset; callers are expected to notify each channel (e.g. post a
-// Discord message).
-func (m *Manager) CheckIdleGames(idleAfter time.Duration) []IdleReset {
+// CheckIdleGames scans all active games and resets any that meet either
+// condition:
+//
+//   - Idle (no accepted submission for at least idleAfter) AND genuinely
+//     stuck: no dictionary word could still validly continue the current
+//     chain, per CanChain. An idle game whose last word can still be
+//     chained is otherwise left running, since the puzzle isn't actually
+//     unsolvable yet.
+//   - Vietnamese-only fallback: idle for at least viHardResetAfter,
+//     regardless of CanChain. viHardResetAfter <= 0 disables this
+//     fallback entirely; it never applies to English games.
+//
+// Resets seed a fresh game in the same Language. Returns one IdleReset per
+// channel that was reset; callers are expected to notify each channel
+// (e.g. post a Discord message).
+func (m *Manager) CheckIdleGames(idleAfter, viHardResetAfter time.Duration) []IdleReset {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 
 	var resets []IdleReset
 	now := time.Now()
 	for channelID, game := range m.games {
-		if now.Sub(game.LastActivityAt) < idleAfter {
+		elapsed := now.Sub(game.LastActivityAt)
+
+		var reason IdleResetReason
+		switch {
+		case game.Language == LanguageVI && viHardResetAfter > 0 && elapsed >= viHardResetAfter:
+			reason = IdleResetHardTimeout
+		case elapsed >= idleAfter && !CanChain(game, m.dicts[game.Language]):
+			reason = IdleResetStuck
+		default:
 			continue
 		}
-		if CanChain(game, m.dicts[game.Language]) {
-			continue
-		}
+
 		summary, newGame := m.resetLocked(channelID, game)
-		resets = append(resets, IdleReset{ChannelID: channelID, EndedSummary: summary, NewGame: newGame})
+		resets = append(resets, IdleReset{ChannelID: channelID, EndedSummary: summary, NewGame: newGame, Reason: reason})
 	}
 	return resets
 }
