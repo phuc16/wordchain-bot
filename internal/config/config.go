@@ -14,7 +14,6 @@ type Config struct {
 	LogLevel           string
 	VIWordlistPath     string
 	ENWordlistPath     string
-	IdleTimeoutMinutes int // 0 disables auto-reset
 	VIHardResetMinutes int // 0 disables; Vietnamese-only fallback, ignores CanChain
 }
 
@@ -32,7 +31,6 @@ func LoadFromEnv() (Config, error) {
 		LogLevel:           envOrDefault("LOG_LEVEL", "info"),
 		VIWordlistPath:     envOrDefault("VI_WORDLIST_PATH", "data/words_vi.txt"),
 		ENWordlistPath:     envOrDefault("EN_WORDLIST_PATH", "data/words_en.txt"),
-		IdleTimeoutMinutes: envIntOrDefault("IDLE_TIMEOUT_MINUTES", 5),
 		VIHardResetMinutes: envIntOrDefault("VI_HARD_RESET_MINUTES", 60),
 	}, nil
 }

@@ -10,12 +10,11 @@ Bot Discord chơi trò nối từ (tiếng Việt và tiếng Anh).
   ngôn ngữ (tương đương `stop` rồi `start` lại cùng `language`).
 - Chơi tự do: khi ván đang diễn ra, chỉ cần nhắn tin bình thường trong kênh —
   bot sẽ thả ✅/❌ và giải thích lý do nếu từ không hợp lệ.
-- Tự động reset: nếu không có ai nối đúng trong `IDLE_TIMEOUT_MINUTES` phút
-  (mặc định 5) **và** từ cuối cùng thực sự không thể nối tiếp được nữa
-  (không còn từ nào trong từ điển hợp lệ và chưa dùng), ván hiện tại tự kết
-  thúc và một ván mới cùng ngôn ngữ bắt đầu ngay, kèm thông báo trong kênh.
-  Nếu từ cuối vẫn còn có thể nối được, ván sẽ không bị reset dù đã im lặng
-  lâu. Đặt `IDLE_TIMEOUT_MINUTES=0` để tắt hoàn toàn.
+- Tự động reset khi bí từ: ngay khi một từ được chấp nhận, bot kiểm tra
+  luôn — nếu không còn từ nào trong từ điển có thể nối tiếp (đã dùng hết
+  hoặc không tồn tại), ván hiện tại kết thúc và một ván mới cùng ngôn ngữ
+  bắt đầu ngay lập tức, kèm thông báo trong kênh. Áp dụng cho cả tiếng
+  Việt và tiếng Anh, không cần chờ.
 - Riêng ván tiếng Việt còn có mốc dự phòng `VI_HARD_RESET_MINUTES` (mặc
   định 60): nếu quá lâu (mặc định 1 tiếng) mà không ai nối đúng, ván sẽ tự
   reset **dù từ cuối vẫn còn có thể nối được**. Không áp dụng cho ván

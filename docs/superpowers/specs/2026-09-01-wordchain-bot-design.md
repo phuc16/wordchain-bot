@@ -143,21 +143,23 @@ previous word remains the one to chain from.
   server, play a short VI game and a short EN game end-to-end, including at
   least one rejected submission of each rule type.
 
-## Idle Auto-Reset (added 2026-09-02)
+## Immediate Dead-End Auto-Reset (added 2026-09-02, revised 2026-09-04)
 
 `Game.LastActivityAt` (a `time.Time`) is set on `NewGame` and refreshed on
 every *accepted* submission — rejected submissions do not count as
-activity. `Manager.CheckIdleGames(idleAfter time.Duration) []IdleReset`
-scans all active games under the Manager's existing lock and, for any where
-`time.Since(LastActivityAt) >= idleAfter`, additionally checks
-`CanChain(game, dict)` (`internal/wordchain/continuation.go`) — if a valid,
-unused continuation still exists in the dictionary for the current chain's
-last word, the game is left running even though it's idle, since the
-puzzle isn't actually unsolvable yet. Only genuinely stuck games (idle AND
-no possible continuation) get atomically replaced with a freshly-seeded
-game in the same `Language` (reusing the same reset-in-place logic
-`ResetGame` uses), returning one `IdleReset{ChannelID, EndedSummary,
-NewGame}` per channel actually reset.
+activity (still used by the force-end fallback below).
+
+**2026-09-04 revision:** dead-end detection is no longer a periodic poll.
+`Manager.Submit` now checks `CanChain(game, dict)`
+(`internal/wordchain/continuation.go`) immediately after accepting a word:
+if the resulting chain has no valid, unused continuation left in the
+dictionary, the game is reset in place atomically, in the same
+lock-guarded call that accepted the word — before the caller even gets a
+response. This replaced the original design (a 5-minute-idle threshold
+plus a periodic `CanChain` poll), which is no longer needed: a dead end is
+now caught the instant it happens, for both languages, rather than up to
+`IDLE_TIMEOUT_MINUTES` + a poll interval later. `Submit` returns an
+additional `*AutoReset` (nil unless this fired).
 
 `CanChain` is backed by two `Dictionary` indices built once at `Load` time
 — `bySyllablePrefix` (first syllable → matching entries' comparable keys,
@@ -166,19 +168,14 @@ English) — so each check is a lookup into a small candidate list rather
 than a scan of the full wordlist (~370k entries for English), then a
 linear check of that list against the game's `used` set to see if any
 candidate is still unused. Verified against the real wordlists: single-
-digit microseconds per call.
+digit microseconds per call — negligible next to Discord's own network
+round-trip for posting the reaction/reply.
 
-`internal/discord`'s `Client` runs a background goroutine (started in
-`Open`, stopped in `Close` via a `stopIdleCheck` channel) that calls
-`CheckIdleGames` every 30 seconds (`idleCheckInterval`) and posts a
-notification message in each affected channel — the ended game's summary
-followed by the new game's seed word. The 30s poll interval is independent
-of the idle threshold; it just bounds how late an auto-reset can fire after
-the threshold is actually crossed.
-
-Configurable via `IDLE_TIMEOUT_MINUTES` (default 5; `0` disables the
-feature entirely — `NewClient` skips starting the checker goroutine when
-the resulting duration is `<= 0`).
+`internal/discord/messages.go`'s `onMessageCreate` checks the returned
+`*AutoReset` after handling the normal accept/reject reaction and, if
+non-nil, immediately posts the reset notification via
+`Client.notifyAutoReset` (`internal/discord/forceend.go`) — no polling
+goroutine involved for this path at all.
 
 ## Vietnamese Dictionary Update (added 2026-09-02)
 
@@ -210,26 +207,30 @@ stripping its diacritic produces `"tay"`, a real — if obscure — English
 dictionary word. Vietnamese mode is unaffected: `"ra về"` still chains to
 `"ve vãn"` exactly as before.
 
-## Vietnamese-Only Hard-Reset Fallback (added 2026-09-03)
+## Vietnamese-Only Force-End Fallback (added 2026-09-03, revised 2026-09-04)
 
-`CanChain`-gated idle reset (above) can leave a Vietnamese game open
+The immediate dead-end reset (above) can leave a Vietnamese game open
 indefinitely as long as *some* dictionary continuation remains, even if no
-human has actually found it in a very long time. `Manager.CheckIdleGames`
-now takes a second parameter, `viHardResetAfter time.Duration`: for
-`LanguageVI` games only, if `time.Since(LastActivityAt) >= viHardResetAfter`
-the game resets unconditionally, bypassing `CanChain` entirely. English
-games never hit this path regardless of how idle they are — only the
-existing `idleAfter` + `CanChain` "stuck" condition applies to them.
+human has actually found it in a very long time. `Manager.CheckForceEndGames(viForceEndAfter time.Duration) []AutoReset`
+is a separate, simpler periodic check: for `LanguageVI` games only, if
+`time.Since(LastActivityAt) >= viForceEndAfter` the game resets
+unconditionally — no `CanChain` involved at all. English games are
+entirely unaffected by this path.
 
-`IdleReset` gained a `Reason` field (`IdleResetStuck` | `IdleResetHardTimeout`)
-so `internal/discord`'s notification message can explain which condition
-fired. `internal/discord.Client.runIdleChecker` now takes both durations
-and only fully no-ops when *both* are `<= 0`.
+`AutoReset` (renamed from `IdleReset`) carries a `Reason`
+(`AutoResetStuck` | `AutoResetForceEnd`) so `internal/discord`'s
+notification message (`Client.notifyAutoReset`) can explain which
+condition fired, whichever of the two paths triggered it.
+`internal/discord.Client.runForceEndChecker` (`internal/discord/forceend.go`)
+runs a background goroutine (started in `Open`, stopped in `Close` via
+`stopForceEndPoll`) that polls `CheckForceEndGames` every 30 seconds
+(`forceEndCheckInterval`) — this poll only exists for this unconditional
+timeout; it plays no role in dead-end detection anymore.
 
 Configurable via `VI_HARD_RESET_MINUTES` (default 60; `0` disables).
 Verified end-to-end against the real dictionaries: a VI game seeded from
 the real 50k-word dictionary (`CanChain` = true, genuinely still
-continuable) still resets once past the hard-reset threshold; an EN game
+continuable) still resets once past the force-end threshold; an EN game
 in the identical idle state does not.
 
 ## Open Questions / Future Work (explicitly deferred)

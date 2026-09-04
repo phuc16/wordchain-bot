@@ -15,17 +15,17 @@ type Client struct {
 	guildID          string
 	manager          *wordchain.Manager
 	command          *discordgo.ApplicationCommand
-	idleAfter        time.Duration
-	viHardResetAfter time.Duration
-	stopIdleCheck    chan struct{}
+	viForceEndAfter  time.Duration
+	stopForceEndPoll chan struct{}
 }
 
 // NewClient creates a Client and registers its event handlers. It does not
 // open the connection or register slash commands yet — call Open for that.
-// idleTimeoutMinutes <= 0 disables auto-reset of idle-but-still-chainable
-// games. viHardResetMinutes <= 0 disables the Vietnamese-only hard-reset
-// fallback (see wordchain.Manager.CheckIdleGames).
-func NewClient(token, guildID string, manager *wordchain.Manager, idleTimeoutMinutes, viHardResetMinutes int) (*Client, error) {
+// Dead-end games (no dictionary word could continue the chain) are reset
+// immediately on the triggering submission, for both languages — see
+// wordchain.Manager.Submit. viHardResetMinutes <= 0 disables the
+// Vietnamese-only force-end fallback (see wordchain.Manager.CheckForceEndGames).
+func NewClient(token, guildID string, manager *wordchain.Manager, viHardResetMinutes int) (*Client, error) {
 	session, err := discordgo.New("Bot " + token)
 	if err != nil {
 		return nil, fmt.Errorf("create discordgo session: %w", err)
@@ -36,9 +36,8 @@ func NewClient(token, guildID string, manager *wordchain.Manager, idleTimeoutMin
 		session:          session,
 		guildID:          guildID,
 		manager:          manager,
-		idleAfter:        time.Duration(idleTimeoutMinutes) * time.Minute,
-		viHardResetAfter: time.Duration(viHardResetMinutes) * time.Minute,
-		stopIdleCheck:    make(chan struct{}),
+		viForceEndAfter:  time.Duration(viHardResetMinutes) * time.Minute,
+		stopForceEndPoll: make(chan struct{}),
 	}
 	session.AddHandler(c.onInteractionCreate)
 	session.AddHandler(c.onMessageCreate)
@@ -60,15 +59,15 @@ func (c *Client) Open() error {
 	}
 	c.command = cmd
 
-	go c.runIdleChecker(c.idleAfter, c.viHardResetAfter, c.stopIdleCheck)
+	go c.runForceEndChecker(c.viForceEndAfter, c.stopForceEndPoll)
 
 	return nil
 }
 
-// Close deregisters the /wordchain command, stops the idle checker, and
-// closes the session.
+// Close deregisters the /wordchain command, stops the force-end poller,
+// and closes the session.
 func (c *Client) Close() error {
-	close(c.stopIdleCheck)
+	close(c.stopForceEndPoll)
 	if c.command != nil {
 		_ = c.session.ApplicationCommandDelete(c.session.State.User.ID, c.guildID, c.command.ID)
 	}

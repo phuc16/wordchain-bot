@@ -21,7 +21,7 @@ func (c *Client) onMessageCreate(s *discordgo.Session, m *discordgo.MessageCreat
 		return
 	}
 
-	result, err := c.manager.Submit(m.ChannelID, m.Author.ID, m.Content)
+	result, autoReset, err := c.manager.Submit(m.ChannelID, m.Author.ID, m.Content)
 	if err != nil {
 		if !errors.Is(err, wordchain.ErrNoActiveGame) {
 			log.Error().Err(err).Str("channel_id", m.ChannelID).Msg("submit failed")
@@ -41,5 +41,10 @@ func (c *Client) onMessageCreate(s *discordgo.Session, m *discordgo.MessageCreat
 		if _, err := s.ChannelMessageSendReply(m.ChannelID, result.Reason, m.Reference()); err != nil {
 			log.Error().Err(err).Str("channel_id", m.ChannelID).Msg("failed to send reply")
 		}
+		return
+	}
+
+	if autoReset != nil {
+		c.notifyAutoReset(*autoReset, 0)
 	}
 }
