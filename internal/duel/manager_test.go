@@ -252,8 +252,8 @@ func TestManager_Accept(t *testing.T) {
 	if d.ThreadID != "thread-1" {
 		t.Errorf("ThreadID = %q, want %q", d.ThreadID, "thread-1")
 	}
-	if d.CurrentTurn != "challenger" {
-		t.Errorf("CurrentTurn = %q, want %q (challenger goes first)", d.CurrentTurn, "challenger")
+	if d.CurrentTurn != "challenger" && d.CurrentTurn != "opponent" {
+		t.Errorf("CurrentTurn = %q, want either %q or %q (first turn is a coin flip)", d.CurrentTurn, "challenger", "opponent")
 	}
 	if len(d.Chain) != 1 {
 		t.Errorf("expected a single-word seeded chain, got %v", d.Chain)
@@ -309,6 +309,35 @@ func TestManager_Accept_SeedIsAlwaysChainable(t *testing.T) {
 	}
 }
 
+func TestManager_Accept_FirstTurnIsRandomized(t *testing.T) {
+	viDict, enDict := testDicts(t)
+
+	sawChallengerFirst, sawOpponentFirst := false, false
+	for seed := int64(0); seed < 200; seed++ {
+		m := NewManager(viDict, enDict, rand.New(rand.NewSource(seed)), time.Hour, time.Hour)
+		c, err := m.IssueChallenge("chan-1", "challenger", "opponent", wordchain.LanguageVI)
+		if err != nil {
+			t.Fatalf("rng seed %d: unexpected error: %v", seed, err)
+		}
+		d, err := m.Accept(c.ID, "thread-1")
+		if err != nil {
+			t.Fatalf("rng seed %d: unexpected error: %v", seed, err)
+		}
+		switch d.CurrentTurn {
+		case "challenger":
+			sawChallengerFirst = true
+		case "opponent":
+			sawOpponentFirst = true
+		default:
+			t.Fatalf("rng seed %d: CurrentTurn = %q, want challenger or opponent", seed, d.CurrentTurn)
+		}
+		if sawChallengerFirst && sawOpponentFirst {
+			return
+		}
+	}
+	t.Errorf("expected both challenger and opponent to go first across 200 rng seeds, got challengerFirst=%v opponentFirst=%v", sawChallengerFirst, sawOpponentFirst)
+}
+
 func TestManager_Submit_AcceptedAdvancesTurn(t *testing.T) {
 	m := testManager(t)
 	c, err := m.IssueChallenge("chan-1", "challenger", "opponent", wordchain.LanguageEN)
@@ -319,9 +348,8 @@ func TestManager_Submit_AcceptedAdvancesTurn(t *testing.T) {
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
-	_ = d
 
-	result, isMove, ended, err := m.Submit("thread-1", "challenger", "elephant")
+	result, isMove, ended, err := m.Submit("thread-1", d.CurrentTurn, "elephant")
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -351,16 +379,18 @@ func TestManager_Submit_WrongTurnIsIgnoredNotEnded(t *testing.T) {
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
-	if _, err := m.Accept(c.ID, "thread-1"); err != nil {
+	d, err := m.Accept(c.ID, "thread-1")
+	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
+	notCurrentTurn := d.Opponent(d.CurrentTurn)
 
-	_, isMove, ended, err := m.Submit("thread-1", "opponent", "mèo béo") // not opponent's turn
+	_, isMove, ended, err := m.Submit("thread-1", notCurrentTurn, "mèo béo") // not their turn
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
 	if isMove {
-		t.Error("expected isMove=false — it is not opponent's turn")
+		t.Error("expected isMove=false — it is not this player's turn")
 	}
 	if ended != nil {
 		t.Errorf("expected duel to still be active, got ended=%+v", ended)
@@ -370,17 +400,36 @@ func TestManager_Submit_WrongTurnIsIgnoredNotEnded(t *testing.T) {
 	}
 }
 
-func TestManager_Submit_RejectedEndsDuel(t *testing.T) {
+func TestManager_Submit_FirstTwoRejectionsAllowRetryThirdEndsDuel(t *testing.T) {
 	m := testManager(t)
 	c, err := m.IssueChallenge("chan-1", "challenger", "opponent", wordchain.LanguageEN)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
-	if _, err := m.Accept(c.ID, "thread-1"); err != nil {
+	d, err := m.Accept(c.ID, "thread-1")
+	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
+	loser := d.CurrentTurn
+	winner := d.Opponent(loser)
 
-	result, isMove, ended, err := m.Submit("thread-1", "challenger", "zzz-not-a-word")
+	for i := 0; i < 2; i++ {
+		result, isMove, ended, err := m.Submit("thread-1", loser, "zzz-not-a-word")
+		if err != nil {
+			t.Fatalf("attempt %d: unexpected error: %v", i, err)
+		}
+		if !isMove || result.Accepted {
+			t.Fatalf("attempt %d: expected a rejected move, got isMove=%v result=%+v", i, isMove, result)
+		}
+		if ended != nil {
+			t.Fatalf("attempt %d: expected the duel to still be ongoing (retries remain), got ended=%+v", i, ended)
+		}
+		if !m.IsDuelThread("thread-1") {
+			t.Fatalf("attempt %d: duel must still be tracked while retries remain", i)
+		}
+	}
+
+	result, isMove, ended, err := m.Submit("thread-1", loser, "zzz-not-a-word")
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -391,20 +440,20 @@ func TestManager_Submit_RejectedEndsDuel(t *testing.T) {
 		t.Fatal("expected rejection")
 	}
 	if ended == nil {
-		t.Fatal("expected the duel to end on a rejected move")
+		t.Fatal("expected the 3rd consecutive rejection to end the duel")
 	}
-	if ended.LoserID != "challenger" {
-		t.Errorf("LoserID = %q, want %q", ended.LoserID, "challenger")
+	if ended.LoserID != loser {
+		t.Errorf("LoserID = %q, want %q", ended.LoserID, loser)
 	}
-	if ended.WinnerID != "opponent" {
-		t.Errorf("WinnerID = %q, want %q", ended.WinnerID, "opponent")
+	if ended.WinnerID != winner {
+		t.Errorf("WinnerID = %q, want %q", ended.WinnerID, winner)
 	}
 	if m.IsDuelThread("thread-1") {
 		t.Error("expected the duel to be removed from tracking after ending")
 	}
 	// Both players should be free again.
-	if _, err := m.IssueChallenge("chan-2", "challenger", "someone-else", wordchain.LanguageVI); err != nil {
-		t.Errorf("expected challenger to be free after losing, got: %v", err)
+	if _, err := m.IssueChallenge("chan-2", loser, "someone-else", wordchain.LanguageVI); err != nil {
+		t.Errorf("expected the loser to be free after losing, got: %v", err)
 	}
 }
 
@@ -414,7 +463,8 @@ func TestManager_TimeoutTurn(t *testing.T) {
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
-	if _, err := m.Accept(c.ID, "thread-1"); err != nil {
+	d, err := m.Accept(c.ID, "thread-1")
+	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
 
@@ -422,8 +472,8 @@ func TestManager_TimeoutTurn(t *testing.T) {
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
-	if result.LoserID != "challenger" {
-		t.Errorf("LoserID = %q, want %q (it was challenger's turn)", result.LoserID, "challenger")
+	if result.LoserID != d.CurrentTurn {
+		t.Errorf("LoserID = %q, want %q (it was their turn)", result.LoserID, d.CurrentTurn)
 	}
 	if result.Reason != "hết giờ" {
 		t.Errorf("Reason = %q, want %q", result.Reason, "hết giờ")
@@ -452,14 +502,15 @@ func TestManager_OnDuelTimeout_FiresOnRealTimeout(t *testing.T) {
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
-	if _, err := m.Accept(c.ID, "thread-1"); err != nil {
+	d, err := m.Accept(c.ID, "thread-1")
+	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
 
 	select {
 	case got := <-fired:
-		if got.LoserID != "challenger" {
-			t.Errorf("LoserID = %q, want %q", got.LoserID, "challenger")
+		if got.LoserID != d.CurrentTurn {
+			t.Errorf("LoserID = %q, want %q", got.LoserID, d.CurrentTurn)
 		}
 	case <-time.After(time.Second):
 		t.Fatal("timed out waiting for OnDuelTimeout callback")
@@ -482,12 +533,11 @@ func TestManager_OnDuelTimeout_DoesNotFireAfterAcceptedMove(t *testing.T) {
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
-	_ = d
 
 	// Submit well within the 80ms window to prove the timer was reset,
 	// not just slow to fire.
 	time.Sleep(20 * time.Millisecond)
-	if _, _, ended, err := m.Submit("thread-1", "challenger", "mèo béo"); err != nil || ended != nil {
+	if _, _, ended, err := m.Submit("thread-1", d.CurrentTurn, "mèo béo"); err != nil || ended != nil {
 		t.Fatalf("setup: unexpected Submit outcome: ended=%+v err=%v", ended, err)
 	}
 
@@ -496,6 +546,55 @@ func TestManager_OnDuelTimeout_DoesNotFireAfterAcceptedMove(t *testing.T) {
 		t.Fatalf("OnDuelTimeout must not fire right after a fresh accepted move, got %+v", got)
 	case <-time.After(60 * time.Millisecond):
 		// expected: no callback yet (the new 80ms timer for opponent hasn't elapsed)
+	}
+}
+
+func TestManager_Submit_RetryDoesNotResetTimer(t *testing.T) {
+	// A wrong-but-retriable guess must not push the turn deadline back —
+	// only an accepted move rearms the timer. Timeline (t=0 at Accept):
+	// correct (untouched) deadline fires at t=150ms; a buggy rearm-on-
+	// retry would instead fire at t=40ms(submit)+150ms=190ms. The two
+	// select windows below straddle that 40ms gap.
+	viDict, enDict := testDicts(t)
+	m := NewManager(viDict, enDict, rand.New(rand.NewSource(0)), time.Hour, 150*time.Millisecond)
+
+	fired := make(chan DuelResult, 1)
+	m.OnDuelTimeout(func(r DuelResult) { fired <- r })
+
+	c, err := m.IssueChallenge("chan-1", "challenger", "opponent", wordchain.LanguageVI)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	d, err := m.Accept(c.ID, "thread-1")
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+
+	time.Sleep(40 * time.Millisecond)
+	result, isMove, ended, err := m.Submit("thread-1", d.CurrentTurn, "xyz abc") // wrong, but retriable (1st miss)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if !isMove || result.Accepted || result.Ended {
+		t.Fatalf("setup: expected a retriable rejection, got isMove=%v result=%+v ended=%+v", isMove, result, ended)
+	}
+
+	// Sanity: nothing fires immediately.
+	select {
+	case got := <-fired:
+		t.Fatalf("fired too early: %+v", got)
+	case <-time.After(60 * time.Millisecond): // t=~100ms
+	}
+
+	// The correct (untouched) deadline is t=150ms — must fire before
+	// t=190ms, the deadline a buggy rearm would have produced instead.
+	select {
+	case got := <-fired:
+		if got.LoserID != d.CurrentTurn {
+			t.Errorf("LoserID = %q, want %q", got.LoserID, d.CurrentTurn)
+		}
+	case <-time.After(70 * time.Millisecond): // t=~170ms
+		t.Fatal("expected the original turn timer to still fire by its untouched deadline — a retry must not reset it")
 	}
 }
 
@@ -514,7 +613,7 @@ func TestManager_FireTimeout_StaleSequenceIsNoOp(t *testing.T) {
 	// Advance the turn via an accepted move — this arms a NEW timer with a
 	// bumped turnSeq, simulating "a move landed before the old timer's
 	// fire acquired the lock."
-	if _, _, ended, err := m.Submit("thread-1", "challenger", "mèo béo"); err != nil || ended != nil {
+	if _, _, ended, err := m.Submit("thread-1", d.CurrentTurn, "mèo béo"); err != nil || ended != nil {
 		t.Fatalf("setup: unexpected Submit outcome: ended=%+v err=%v", ended, err)
 	}
 

@@ -195,7 +195,8 @@ const maxSeedAttempts = 50
 
 // Accept resolves a pending challenge into a new Duel in threadID, seeded
 // with a word confirmed chainable under duel mode's exact/diacritic-
-// sensitive rules, challenger going first. Starts the first turn timer.
+// sensitive rules. The first turn is a coin flip between the two players
+// (not always the challenger). Starts the first turn timer.
 func (m *Manager) Accept(id, threadID string) (*Duel, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -209,7 +210,11 @@ func (m *Manager) Accept(id, threadID string) (*Duel, error) {
 
 	dict := m.dicts[c.Language]
 	seed := newSeededWord(dict, c.Language, m.rng)
-	d := NewDuel(threadID, c.Language, c.ChallengerID, c.OpponentID, seed)
+	first := c.ChallengerID
+	if m.rng.Intn(2) == 1 {
+		first = c.OpponentID
+	}
+	d := NewDuel(threadID, c.Language, c.ChallengerID, c.OpponentID, seed, first)
 
 	m.duels[threadID] = d
 	m.busyPlayers[c.ChallengerID] = threadID
@@ -281,9 +286,14 @@ func (m *Manager) endDuelLocked(d *Duel) {
 //   - isMove is false if there IS an active duel but it isn't userID's
 //     turn — the message is not a move at all (e.g. spectator chat, or
 //     the other player posting early); result and ended are zero/nil.
-//   - If isMove is true and result.Accepted is false, the duel just ended
-//     with userID losing — ended is the non-nil final DuelResult, and the
-//     duel is removed from tracking.
+//   - If isMove is true, result.Accepted is false, and result.Ended is
+//     true, userID has exhausted all retries this turn and the duel just
+//     ended with them losing — ended is the non-nil final DuelResult.
+//   - If isMove is true, result.Accepted is false, and result.Ended is
+//     false, the word was rejected but userID still has retries left —
+//     ended is nil and the turn timer is left untouched (it keeps
+//     counting down toward the same deadline; a retry doesn't buy more
+//     time).
 //   - If isMove is true and result.Accepted is true, the duel continues —
 //     ended is nil and the turn timer has been reset for the new current
 //     player.
@@ -302,16 +312,22 @@ func (m *Manager) Submit(threadID, userID, raw string) (result SubmitResult, isM
 		return result, false, nil, nil
 	}
 
-	d.timer.Stop()
-
-	if !result.Accepted {
-		r := d.Result(userID, result.Reason)
-		m.endDuelLocked(d)
-		return result, true, &r, nil
+	if result.Accepted {
+		d.timer.Stop()
+		m.armTurnTimerLocked(d)
+		return result, true, nil, nil
 	}
 
-	m.armTurnTimerLocked(d)
-	return result, true, nil, nil
+	if !result.Ended {
+		// Retry allowed: the existing timer keeps counting down toward
+		// the same deadline, untouched.
+		return result, true, nil, nil
+	}
+
+	d.timer.Stop()
+	r := d.Result(userID, result.Reason)
+	m.endDuelLocked(d)
+	return result, true, &r, nil
 }
 
 // newSeededWord picks a random dictionary entry for lang and returns it

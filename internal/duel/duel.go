@@ -10,13 +10,20 @@ import (
 	"github.com/phuc16/wordchain-bot/internal/wordchain"
 )
 
+// maxAttemptsPerTurn caps how many wrong words a player may submit on
+// their own turn before losing outright — the 30s clock keeps running
+// across retries; only the attempt count resets it.
+const maxAttemptsPerTurn = 3
+
 // SubmitResult reports the outcome of one duel move attempt. When Accepted
-// is false, Reason is also the reason the submitting player LOSES — duel
-// mode has no retry/countdown like casual mode; the first invalid word
-// ends the duel immediately.
+// is false and Ended is also false, the submitting player still has
+// retries left this turn (Reason is annotated with the count remaining).
+// When Accepted is false and Ended is true, the player has exhausted all
+// maxAttemptsPerTurn retries and Reason is also the reason they LOSE.
 type SubmitResult struct {
 	Accepted bool
 	Reason   string
+	Ended    bool
 }
 
 // Duel holds all state for one active 1-on-1 duel.
@@ -29,19 +36,22 @@ type Duel struct {
 	CurrentTurn   string              // userID
 	Contributions map[string]int      // userID -> words successfully played
 
-	timer   *time.Timer // the current turn's timer; managed by *Manager
-	turnSeq int         // incremented each time a turn timer is (re)armed; lets a stale timer fire recognize a move already advanced the turn and no-op instead of wrongly ending the duel
+	timer         *time.Timer // the current turn's timer; managed by *Manager
+	turnSeq       int         // incremented each time a turn timer is (re)armed; lets a stale timer fire recognize a move already advanced the turn and no-op instead of wrongly ending the duel
+	wrongAttempts int         // consecutive rejected submissions by CurrentTurn this turn; reset to 0 whenever a move is accepted (i.e. the turn changes)
 }
 
-// NewDuel creates a Duel seeded with seedWord, with challengerID going first.
-func NewDuel(threadID string, lang wordchain.Language, challengerID, opponentID, seedWord string) *Duel {
+// NewDuel creates a Duel seeded with seedWord. firstPlayerID (which must be
+// challengerID or opponentID) goes first — chosen by the caller, e.g. a
+// coin flip in Manager.Accept.
+func NewDuel(threadID string, lang wordchain.Language, challengerID, opponentID, seedWord, firstPlayerID string) *Duel {
 	return &Duel{
 		ThreadID:      threadID,
 		Language:      lang,
 		Chain:         []string{textnorm.NormalizeSpacing(seedWord)},
 		used:          map[string]struct{}{textnorm.NormalizeSpacing(seedWord): {}},
 		Players:       [2]string{challengerID, opponentID},
-		CurrentTurn:   challengerID,
+		CurrentTurn:   firstPlayerID,
 		Contributions: make(map[string]int),
 	}
 }
@@ -82,7 +92,10 @@ func (d *Duel) Result(loserID, reason string) DuelResult {
 // isMove is false and the message is not a move at all (silently ignored —
 // e.g. spectator chat, or the other player posting out of turn). If
 // isMove is true, result.Accepted tells the caller whether the move was
-// valid; dict must be the dictionary for d.Language.
+// valid; dict must be the dictionary for d.Language. A rejected word does
+// not end the duel outright: the player gets up to maxAttemptsPerTurn
+// tries on their turn (result.Ended is false and Reason is annotated with
+// the count remaining) before result.Ended becomes true and they lose.
 func Submit(d *Duel, dict *dictionary.Dictionary, userID, raw string) (result SubmitResult, isMove bool) {
 	if userID != d.CurrentTurn {
 		return SubmitResult{}, false
@@ -91,30 +104,37 @@ func Submit(d *Duel, dict *dictionary.Dictionary, userID, raw string) (result Su
 	trimmed := textnorm.NormalizeSpacing(raw)
 	prev := d.Chain[len(d.Chain)-1]
 
+	reason, ok := "", true
 	switch d.Language {
 	case wordchain.LanguageVI:
-		if reason, ok := validateVIChainExact(prev, trimmed); !ok {
-			return SubmitResult{Accepted: false, Reason: reason}, true
-		}
+		reason, ok = validateVIChainExact(prev, trimmed)
 	case wordchain.LanguageEN:
-		if reason, ok := validateENChainExact(prev, trimmed); !ok {
-			return SubmitResult{Accepted: false, Reason: reason}, true
-		}
+		reason, ok = validateENChainExact(prev, trimmed)
 	default:
-		return SubmitResult{Accepted: false, Reason: "ngôn ngữ ván đấu không hợp lệ"}, true
+		reason, ok = "ngôn ngữ ván đấu không hợp lệ", false
+	}
+	if ok {
+		if _, used := d.used[trimmed]; used {
+			reason, ok = "từ này đã được dùng trong trận này rồi", false
+		}
+	}
+	if ok && !dict.ContainsExact(trimmed) {
+		reason, ok = "không tìm thấy từ này trong từ điển", false
 	}
 
-	if _, used := d.used[trimmed]; used {
-		return SubmitResult{Accepted: false, Reason: "từ này đã được dùng trong trận này rồi"}, true
-	}
-
-	if !dict.ContainsExact(trimmed) {
-		return SubmitResult{Accepted: false, Reason: "không tìm thấy từ này trong từ điển"}, true
+	if !ok {
+		d.wrongAttempts++
+		if d.wrongAttempts >= maxAttemptsPerTurn {
+			return SubmitResult{Accepted: false, Reason: reason, Ended: true}, true
+		}
+		remaining := maxAttemptsPerTurn - d.wrongAttempts
+		return SubmitResult{Accepted: false, Reason: fmt.Sprintf("%s (còn %d lần thử)", reason, remaining)}, true
 	}
 
 	d.Chain = append(d.Chain, trimmed)
 	d.used[trimmed] = struct{}{}
 	d.Contributions[userID]++
+	d.wrongAttempts = 0
 	d.CurrentTurn = d.Opponent(userID)
 
 	return SubmitResult{Accepted: true}, true

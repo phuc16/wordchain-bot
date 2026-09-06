@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"unicode"
 
 	"github.com/bwmarrin/discordgo"
 	"github.com/rs/zerolog/log"
@@ -252,7 +253,29 @@ func (c *Client) onDuelMessageCreate(s *discordgo.Session, m *discordgo.MessageC
 		log.Error().Err(err).Str("channel_id", m.ChannelID).Msg("failed to add duel reaction")
 	}
 
+	// A rejected word that still has retries left (ended == nil) doesn't
+	// get its own result message, so tell the player why here — the
+	// final result message (below) already carries the reason once the
+	// duel actually ends.
+	if !result.Accepted && ended == nil {
+		if _, err := s.ChannelMessageSendReply(m.ChannelID, "❌ "+capitalizeFirst(result.Reason)+".", m.Reference()); err != nil {
+			log.Error().Err(err).Str("channel_id", m.ChannelID).Msg("failed to send duel reply")
+		}
+	}
+
 	if ended != nil {
 		c.postDuelResult(*ended)
 	}
+}
+
+// capitalizeFirst upper-cases s's first rune, for splicing a duel
+// fragment-style reason (lowercase, no trailing period) into a
+// standalone sentence.
+func capitalizeFirst(s string) string {
+	if s == "" {
+		return s
+	}
+	r := []rune(s)
+	r[0] = unicode.ToUpper(r[0])
+	return string(r)
 }

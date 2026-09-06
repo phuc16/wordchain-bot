@@ -3,6 +3,7 @@ package duel
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/phuc16/wordchain-bot/internal/dictionary"
@@ -28,7 +29,7 @@ func fixtureDict(t *testing.T, lines ...string) *dictionary.Dictionary {
 }
 
 func TestNewDuel(t *testing.T) {
-	d := NewDuel("thread-1", wordchain.LanguageVI, "challenger", "opponent", "con mèo")
+	d := NewDuel("thread-1", wordchain.LanguageVI, "challenger", "opponent", "con mèo", "challenger")
 
 	if len(d.Chain) != 1 || d.Chain[0] != "con mèo" {
 		t.Errorf("Chain = %v, want [\"con mèo\"]", d.Chain)
@@ -42,7 +43,7 @@ func TestNewDuel(t *testing.T) {
 }
 
 func TestDuel_Opponent(t *testing.T) {
-	d := NewDuel("thread-1", wordchain.LanguageVI, "challenger", "opponent", "con mèo")
+	d := NewDuel("thread-1", wordchain.LanguageVI, "challenger", "opponent", "con mèo", "challenger")
 
 	if got := d.Opponent("challenger"); got != "opponent" {
 		t.Errorf("Opponent(challenger) = %q, want %q", got, "opponent")
@@ -54,7 +55,7 @@ func TestDuel_Opponent(t *testing.T) {
 
 func TestSubmit_WrongTurnIsIgnored(t *testing.T) {
 	dict := fixtureDict(t, "con mèo", "mèo béo")
-	d := NewDuel("thread-1", wordchain.LanguageVI, "challenger", "opponent", "con mèo")
+	d := NewDuel("thread-1", wordchain.LanguageVI, "challenger", "opponent", "con mèo", "challenger")
 
 	result, isMove := Submit(d, dict, "opponent", "mèo béo") // not opponent's turn yet
 
@@ -71,7 +72,7 @@ func TestSubmit_WrongTurnIsIgnored(t *testing.T) {
 
 func TestSubmit_VI_AcceptedAdvancesTurn(t *testing.T) {
 	dict := fixtureDict(t, "con mèo", "mèo béo")
-	d := NewDuel("thread-1", wordchain.LanguageVI, "challenger", "opponent", "con mèo")
+	d := NewDuel("thread-1", wordchain.LanguageVI, "challenger", "opponent", "con mèo", "challenger")
 
 	result, isMove := Submit(d, dict, "challenger", "mèo béo")
 
@@ -97,7 +98,7 @@ func TestSubmit_VI_DiacriticsMustMatchExactly(t *testing.T) {
 	// "về" (huyền tone) must NOT be satisfied by a submission missing or
 	// using the wrong diacritic.
 	dict := fixtureDict(t, "ra về", "ve vãn")
-	d := NewDuel("thread-1", wordchain.LanguageVI, "challenger", "opponent", "ra về")
+	d := NewDuel("thread-1", wordchain.LanguageVI, "challenger", "opponent", "ra về", "challenger")
 
 	result, isMove := Submit(d, dict, "challenger", "ve vãn") // "ve", not "về"
 
@@ -114,7 +115,7 @@ func TestSubmit_VI_DiacriticsMustMatchExactly(t *testing.T) {
 
 func TestSubmit_VI_WrongSyllableCount(t *testing.T) {
 	dict := fixtureDict(t, "con mèo", "mèo")
-	d := NewDuel("thread-1", wordchain.LanguageVI, "challenger", "opponent", "con mèo")
+	d := NewDuel("thread-1", wordchain.LanguageVI, "challenger", "opponent", "con mèo", "challenger")
 
 	result, isMove := Submit(d, dict, "challenger", "mèo")
 
@@ -128,7 +129,7 @@ func TestSubmit_VI_WrongSyllableCount(t *testing.T) {
 
 func TestSubmit_VI_AlreadyUsed(t *testing.T) {
 	dict := fixtureDict(t, "con mèo", "mèo béo", "béo mèo")
-	d := NewDuel("thread-1", wordchain.LanguageVI, "challenger", "opponent", "con mèo")
+	d := NewDuel("thread-1", wordchain.LanguageVI, "challenger", "opponent", "con mèo", "challenger")
 
 	first, _ := Submit(d, dict, "challenger", "mèo béo")
 	if !first.Accepted {
@@ -151,7 +152,7 @@ func TestSubmit_VI_AlreadyUsed(t *testing.T) {
 
 func TestSubmit_VI_NotInDictionary(t *testing.T) {
 	dict := fixtureDict(t, "con mèo")
-	d := NewDuel("thread-1", wordchain.LanguageVI, "challenger", "opponent", "con mèo")
+	d := NewDuel("thread-1", wordchain.LanguageVI, "challenger", "opponent", "con mèo", "challenger")
 
 	result, isMove := Submit(d, dict, "challenger", "mèo hoang")
 
@@ -163,9 +164,95 @@ func TestSubmit_VI_NotInDictionary(t *testing.T) {
 	}
 }
 
+func TestSubmit_RejectionAllowsRetryWithinSameTurn(t *testing.T) {
+	// A single wrong word must not end the duel or hand the turn over —
+	// the player gets up to maxAttemptsPerTurn (3) tries.
+	dict := fixtureDict(t, "con mèo", "mèo béo")
+	d := NewDuel("thread-1", wordchain.LanguageVI, "challenger", "opponent", "con mèo", "challenger")
+
+	result, isMove := Submit(d, dict, "challenger", "sai roi")
+
+	if !isMove {
+		t.Fatal("expected isMove=true")
+	}
+	if result.Accepted {
+		t.Fatal("expected rejection")
+	}
+	if result.Ended {
+		t.Fatal("expected Ended=false — first wrong attempt must allow a retry, not end the duel")
+	}
+	if !strings.Contains(result.Reason, "còn 2 lần thử") {
+		t.Errorf("Reason = %q, want it annotated with 2 remaining attempts", result.Reason)
+	}
+	if d.CurrentTurn != "challenger" {
+		t.Errorf("CurrentTurn = %q, want %q — a retriable rejection must not hand over the turn", d.CurrentTurn, "challenger")
+	}
+
+	// Still challenger's turn — same player may retry.
+	result, isMove = Submit(d, dict, "challenger", "mèo béo")
+	if !isMove || !result.Accepted {
+		t.Fatalf("expected the retry to be accepted, got isMove=%v result=%+v", isMove, result)
+	}
+	if d.CurrentTurn != "opponent" {
+		t.Errorf("CurrentTurn = %q, want %q after an accepted move", d.CurrentTurn, "opponent")
+	}
+}
+
+func TestSubmit_ThirdWrongAttemptEndsTheDuel(t *testing.T) {
+	dict := fixtureDict(t, "con mèo")
+	d := NewDuel("thread-1", wordchain.LanguageVI, "challenger", "opponent", "con mèo", "challenger")
+
+	var last SubmitResult
+	for i := 0; i < 3; i++ {
+		result, isMove := Submit(d, dict, "challenger", "sai roi")
+		if !isMove {
+			t.Fatalf("attempt %d: expected isMove=true", i)
+		}
+		if result.Accepted {
+			t.Fatalf("attempt %d: expected rejection", i)
+		}
+		last = result
+	}
+
+	if !last.Ended {
+		t.Fatal("expected the 3rd consecutive wrong attempt to end the duel")
+	}
+	if strings.Contains(last.Reason, "còn") {
+		t.Errorf("Reason = %q, must not carry a remaining-attempts annotation on the final loss", last.Reason)
+	}
+	if d.CurrentTurn != "challenger" {
+		t.Error("CurrentTurn must still name the losing player for Result() to attribute the loss correctly")
+	}
+}
+
+func TestSubmit_AcceptedMoveResetsWrongAttemptsForNextPlayer(t *testing.T) {
+	dict := fixtureDict(t, "con mèo", "mèo béo", "béo phì")
+	d := NewDuel("thread-1", wordchain.LanguageVI, "challenger", "opponent", "con mèo", "challenger")
+
+	// challenger misses twice, then plays correctly.
+	Submit(d, dict, "challenger", "sai roi")
+	Submit(d, dict, "challenger", "sai lan nua")
+	if result, _ := Submit(d, dict, "challenger", "mèo béo"); !result.Accepted {
+		t.Fatalf("setup: expected accepted, got rejected: %s", result.Reason)
+	}
+
+	// opponent's turn now — their attempt counter must start fresh at 3,
+	// not carry over challenger's exhausted count.
+	result, isMove := Submit(d, dict, "opponent", "sai nua")
+	if !isMove || result.Accepted {
+		t.Fatalf("setup: expected a rejection, got isMove=%v result=%+v", isMove, result)
+	}
+	if result.Ended {
+		t.Fatal("expected opponent's first miss to allow retries — their counter must not inherit challenger's")
+	}
+	if !strings.Contains(result.Reason, "còn 2 lần thử") {
+		t.Errorf("Reason = %q, want 2 remaining attempts (a fresh counter)", result.Reason)
+	}
+}
+
 func TestSubmit_EN_ValidChain(t *testing.T) {
 	dict := fixtureDict(t, "apple", "elephant")
-	d := NewDuel("thread-1", wordchain.LanguageEN, "challenger", "opponent", "apple")
+	d := NewDuel("thread-1", wordchain.LanguageEN, "challenger", "opponent", "apple", "challenger")
 
 	result, isMove := Submit(d, dict, "challenger", "elephant")
 
@@ -179,7 +266,7 @@ func TestSubmit_EN_ValidChain(t *testing.T) {
 
 func TestSubmit_EN_WrongStartingLetter(t *testing.T) {
 	dict := fixtureDict(t, "apple", "banana")
-	d := NewDuel("thread-1", wordchain.LanguageEN, "challenger", "opponent", "apple")
+	d := NewDuel("thread-1", wordchain.LanguageEN, "challenger", "opponent", "apple", "challenger")
 
 	result, isMove := Submit(d, dict, "challenger", "banana")
 
@@ -193,7 +280,7 @@ func TestSubmit_EN_WrongStartingLetter(t *testing.T) {
 
 func TestSubmit_EN_RejectsDiacritics(t *testing.T) {
 	dict := fixtureDict(t, "elephant", "tay")
-	d := NewDuel("thread-1", wordchain.LanguageEN, "challenger", "opponent", "elephant")
+	d := NewDuel("thread-1", wordchain.LanguageEN, "challenger", "opponent", "elephant", "challenger")
 
 	result, isMove := Submit(d, dict, "challenger", "Tày")
 
@@ -207,7 +294,7 @@ func TestSubmit_EN_RejectsDiacritics(t *testing.T) {
 
 func TestDuel_Result(t *testing.T) {
 	dict := fixtureDict(t, "con mèo", "mèo béo")
-	d := NewDuel("thread-1", wordchain.LanguageVI, "challenger", "opponent", "con mèo")
+	d := NewDuel("thread-1", wordchain.LanguageVI, "challenger", "opponent", "con mèo", "challenger")
 	Submit(d, dict, "challenger", "mèo béo")
 
 	result := d.Result("opponent", "hết giờ")

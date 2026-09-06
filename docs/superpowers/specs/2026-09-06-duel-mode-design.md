@@ -53,13 +53,15 @@ internal/
 
 **Why separate from `internal/wordchain`:** duel rules are genuinely
 different (diacritic-sensitive Vietnamese matching, strict turn enforcement,
-elimination-on-first-mistake, per-turn timers) rather than a stricter
-variant of the same rules. Threading a "strict mode" flag through the
-casual engine's already-tuned `Submit`/`validateVIChain` would complicate
-code and tests that currently work well, for a mode with different enough
-semantics (e.g. no "same player twice" rule — turns are structurally
-enforced by whose message is even considered — and no forgiving countdown
-before ending) that it doesn't actually share much logic once written out.
+a per-turn 3-attempt limit instead of casual mode's whole-game
+failed-attempts counter, per-turn timers) rather than a stricter variant of
+the same rules. Threading a "strict mode" flag through the casual engine's
+already-tuned `Submit`/`validateVIChain` would complicate code and tests
+that currently work well, for a mode with different enough semantics (e.g.
+no "same player twice" rule — turns are structurally enforced by whose
+message is even considered — and attempts reset per-turn rather than
+persisting for the whole game) that it doesn't actually share much logic
+once written out.
 
 **What IS reused:** `internal/dictionary.Dictionary` (see the one addition
 below) and `internal/textnorm`'s pure helpers (`NormalizeSpacing`,
@@ -185,16 +187,19 @@ type DuelResult struct {
 - Button interaction handler: verifies the clicker is the opponent (any
   other clicker gets a quiet no-op / ephemeral note); routes to
   `Manager.Accept` or `Manager.Decline`. On accept: creates a public thread
-  off the challenge message, calls `Accept` with the new thread ID, posts
-  the seed word in the thread, starts the first 30s turn timer, edits the
-  original challenge message to show acceptance + a link to the thread.
+  off the challenge message, calls `Accept` with the new thread ID (a coin
+  flip decides who goes first — not always the challenger), posts the seed
+  word in the thread, starts the first 30s turn timer, edits the original
+  challenge message to show acceptance + a link to the thread.
 - Thread message handler (separate from casual mode's `onMessageCreate`,
   keyed by whether `m.ChannelID` is a duel thread): calls `Manager.Submit`;
   on accepted move, resets the 30s timer for the new current player and
-  reacts ✅; on a losing move, posts the `DuelResult` via a shared
-  `postDuelResult` helper and does not react (the result message makes the
-  outcome clear); on ignored (not-your-turn / no active duel), does
-  nothing.
+  reacts ✅; on a rejected move that still has retries left this turn,
+  reacts ❌ and replies with the reason + remaining-attempts count (the
+  30s timer is left untouched — a wrong guess costs attempts, not time);
+  on a losing move (3rd consecutive miss this turn), posts the
+  `DuelResult` via a shared `postDuelResult` helper; on ignored (not-your-
+  turn / no active duel), does nothing.
 - Timer callbacks (60s expire, 30s timeout) call into `Manager` and, if a
   state change actually happened (not a stale/already-resolved fire), post
   the appropriate message via the discordgo session.
@@ -206,13 +211,17 @@ type DuelResult struct {
 2. B clicks Accept → button handler creates thread → `Manager.Accept` →
    `Duel` created, seeded with a random chainable word (reusing the same
    retry-until-chainable approach as casual mode's `newSeededGame`, adapted
-   to the duel's exact/diacritic-sensitive dictionary check) → challenger's
-   turn, 30s timer started.
-3. Challenger posts a word in the thread → thread handler → `Manager.Submit`
-   → if accepted: chain grows, turn flips to B, timer resets; if rejected:
-   `DuelResult` (challenger loses) posted, duel removed from `Manager`.
-4. Repeat step 3, alternating, until someone loses (bad word) or a 30s timer
-   fires with no valid move from the current player (timeout loss).
+   to the duel's exact/diacritic-sensitive dictionary check) → a coin flip
+   picks who goes first, 30s timer started.
+3. The current player posts a word in the thread → thread handler →
+   `Manager.Submit` → if accepted: chain grows, turn flips, timer resets;
+   if rejected and retries remain this turn: reason + remaining-attempts
+   count posted, timer left untouched, same player may try again; if
+   rejected on the 3rd consecutive miss: `DuelResult` (this player loses)
+   posted, duel removed from `Manager`.
+4. Repeat step 3, alternating on each accepted move, until someone loses
+   (3 consecutive wrong words on one turn) or a 30s timer fires with no
+   valid move from the current player (timeout loss).
 5. Thread is left exactly as it is — no archive/lock/delete call.
 
 ## Validation Order (per submission, strict)
@@ -226,10 +235,11 @@ type DuelResult struct {
 3. Not already used in this duel (exact-form key).
 4. Must exist in the dictionary via `ContainsExact` (exact diacritics).
 
-Any failure at 2–4 ends the duel immediately — the submitting player loses.
-There is no retry countdown like casual mode's failed-attempts mechanic;
-duels are elimination on the first mistake, matching real 1-on-1 word chain
-play.
+A failure at 2–4 costs one of the current player's 3 attempts for this
+turn; the 30s clock keeps running unaffected (a wrong guess costs
+attempts, not time). The 3rd consecutive failure on one turn ends the duel
+immediately — that player loses. An accepted word resets the attempt
+counter to 0 for the next player's turn.
 
 ## Error Handling
 
