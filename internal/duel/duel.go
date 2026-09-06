@@ -2,6 +2,7 @@ package duel
 
 import (
 	"fmt"
+	"time"
 	"unicode"
 
 	"github.com/phuc16/wordchain-bot/internal/dictionary"
@@ -27,6 +28,8 @@ type Duel struct {
 	Players       [2]string           // [0] challenger, [1] opponent
 	CurrentTurn   string              // userID
 	Contributions map[string]int      // userID -> words successfully played
+
+	timer *time.Timer // the current turn's timer; managed by *Manager
 }
 
 // NewDuel creates a Duel seeded with seedWord, with challengerID going first.

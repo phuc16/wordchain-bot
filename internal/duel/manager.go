@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/phuc16/wordchain-bot/internal/dictionary"
+	"github.com/phuc16/wordchain-bot/internal/textnorm"
 	"github.com/phuc16/wordchain-bot/internal/wordchain"
 )
 
@@ -186,4 +187,162 @@ func (m *Manager) Peek(id string) (*Challenge, bool) {
 	defer m.mu.Unlock()
 	c, ok := m.challenges[id]
 	return c, ok
+}
+
+// maxSeedAttempts bounds retries when picking a chainable seed word,
+// mirroring wordchain.Manager's approach for casual mode.
+const maxSeedAttempts = 50
+
+// Accept resolves a pending challenge into a new Duel in threadID, seeded
+// with a word confirmed chainable under duel mode's exact/diacritic-
+// sensitive rules, challenger going first. Starts the first turn timer.
+func (m *Manager) Accept(id, threadID string) (*Duel, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+
+	c, ok := m.challenges[id]
+	if !ok {
+		return nil, ErrChallengeNotFound
+	}
+	c.timer.Stop()
+	delete(m.challenges, id)
+
+	dict := m.dicts[c.Language]
+	seed := newSeededWord(dict, c.Language, m.rng)
+	d := NewDuel(threadID, c.Language, c.ChallengerID, c.OpponentID, seed)
+
+	m.duels[threadID] = d
+	m.busyPlayers[c.ChallengerID] = threadID
+	m.busyPlayers[c.OpponentID] = threadID
+
+	m.armTurnTimerLocked(d)
+
+	return d, nil
+}
+
+// armTurnTimerLocked (re)starts d's turn timer. Callers must hold m.mu and
+// must have already stopped any previous timer on d.
+func (m *Manager) armTurnTimerLocked(d *Duel) {
+	threadID := d.ThreadID
+	d.timer = time.AfterFunc(m.turnTimeout, func() { m.fireTimeout(threadID) })
+}
+
+func (m *Manager) fireTimeout(threadID string) {
+	result, err := m.TimeoutTurn(threadID)
+
+	m.mu.Lock()
+	cb := m.onDuelTimeout
+	m.mu.Unlock()
+
+	if err == nil && cb != nil {
+		cb(*result)
+	}
+}
+
+// TimeoutTurn ends the duel in threadID with the current-turn player
+// losing by timeout. Exposed directly for testing; production code
+// reaches this via the internal turn timer (see armTurnTimerLocked/fireTimeout).
+func (m *Manager) TimeoutTurn(threadID string) (*DuelResult, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+
+	d, ok := m.duels[threadID]
+	if !ok {
+		return nil, ErrDuelNotFound
+	}
+	result := d.Result(d.CurrentTurn, "hết giờ")
+	m.endDuelLocked(d)
+	return &result, nil
+}
+
+// endDuelLocked removes d from tracking and frees both players. Callers
+// must hold m.mu and must have already stopped d.timer if relevant (a
+// rejected Submit stops it explicitly; TimeoutTurn's timer has already
+// fired so there is nothing to stop).
+func (m *Manager) endDuelLocked(d *Duel) {
+	delete(m.duels, d.ThreadID)
+	delete(m.busyPlayers, d.Players[0])
+	delete(m.busyPlayers, d.Players[1])
+}
+
+// Submit routes a word submission to the duel in threadID.
+//
+//   - err is ErrDuelNotFound if no active duel exists in threadID.
+//   - isMove is false if there IS an active duel but it isn't userID's
+//     turn — the message is not a move at all (e.g. spectator chat, or
+//     the other player posting early); result and ended are zero/nil.
+//   - If isMove is true and result.Accepted is false, the duel just ended
+//     with userID losing — ended is the non-nil final DuelResult, and the
+//     duel is removed from tracking.
+//   - If isMove is true and result.Accepted is true, the duel continues —
+//     ended is nil and the turn timer has been reset for the new current
+//     player.
+func (m *Manager) Submit(threadID, userID, raw string) (result SubmitResult, isMove bool, ended *DuelResult, err error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+
+	d, active := m.duels[threadID]
+	if !active {
+		return SubmitResult{}, false, nil, ErrDuelNotFound
+	}
+
+	dict := m.dicts[d.Language]
+	result, isMove = Submit(d, dict, userID, raw)
+	if !isMove {
+		return result, false, nil, nil
+	}
+
+	d.timer.Stop()
+
+	if !result.Accepted {
+		r := d.Result(userID, result.Reason)
+		m.endDuelLocked(d)
+		return result, true, &r, nil
+	}
+
+	m.armTurnTimerLocked(d)
+	return result, true, nil, nil
+}
+
+// newSeededWord picks a random dictionary entry for lang and returns it
+// once confirmed chainable under duel mode's exact rules (excluding
+// itself as its own continuation) — a duel must never start already
+// stuck. Falls back to the last candidate if none proved chainable within
+// maxSeedAttempts (should not happen against any real dictionary).
+func newSeededWord(dict *dictionary.Dictionary, lang wordchain.Language, rng *rand.Rand) string {
+	var candidate string
+	for attempt := 0; attempt < maxSeedAttempts; attempt++ {
+		candidate = dict.Random(rng)
+		if canChainExact(dict, candidate, lang) {
+			return candidate
+		}
+	}
+	return candidate
+}
+
+// canChainExact reports whether some OTHER dictionary entry could validly
+// continue from lastWord under duel mode's exact/diacritic-sensitive
+// rules (used only for seed selection — duel mode has no post-seed
+// dead-end check; a stuck player simply loses on their turn). lastWord is
+// already an exact-form dictionary entry (e.g. from dict.Random), so
+// NormalizeSpacing here is a no-op in practice, but keeps the function
+// robust if ever called with un-normalized input.
+func canChainExact(dict *dictionary.Dictionary, lastWord string, lang wordchain.Language) bool {
+	exclude := map[string]struct{}{textnorm.NormalizeSpacing(lastWord): {}}
+	switch lang {
+	case wordchain.LanguageVI:
+		syllables := textnorm.Syllables(lastWord)
+		if len(syllables) == 0 {
+			return false
+		}
+		return dict.HasExactContinuationBySyllable(syllables[len(syllables)-1], exclude)
+	case wordchain.LanguageEN:
+		r, ok := textnorm.LastRune(lastWord)
+		if !ok {
+			return false
+		}
+		return dict.HasExactContinuationByLetter(r, exclude)
+	default:
+		return false
+	}
 }
