@@ -4,6 +4,7 @@ package discord
 import (
 	"errors"
 	"fmt"
+	"strings"
 
 	"github.com/bwmarrin/discordgo"
 	"github.com/rs/zerolog/log"
@@ -223,6 +224,37 @@ func joinChain(chain []string) string {
 	return result
 }
 
-// onDuelMessageCreate is completed in Task 6 — this stub keeps Task 5's
-// build green on its own.
-func (c *Client) onDuelMessageCreate(s *discordgo.Session, m *discordgo.MessageCreate) {}
+func (c *Client) onDuelMessageCreate(s *discordgo.Session, m *discordgo.MessageCreate) {
+	if m.Author.Bot {
+		return
+	}
+	if strings.TrimSpace(m.Content) == "" {
+		return
+	}
+	if !c.duelManager.IsDuelThread(m.ChannelID) {
+		return
+	}
+
+	result, isMove, ended, err := c.duelManager.Submit(m.ChannelID, m.Author.ID, m.Content)
+	if err != nil {
+		if !errors.Is(err, duel.ErrDuelNotFound) {
+			log.Error().Err(err).Str("channel_id", m.ChannelID).Msg("duel submit failed")
+		}
+		return
+	}
+	if !isMove {
+		return // not this player's turn — not a move, no reaction
+	}
+
+	emoji := "✅"
+	if !result.Accepted {
+		emoji = "❌"
+	}
+	if err := s.MessageReactionAdd(m.ChannelID, m.ID, emoji); err != nil {
+		log.Error().Err(err).Str("channel_id", m.ChannelID).Msg("failed to add duel reaction")
+	}
+
+	if ended != nil {
+		c.postDuelResult(*ended)
+	}
+}
