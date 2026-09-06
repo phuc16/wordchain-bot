@@ -501,8 +501,10 @@ func TestManager_Submit_FailedAttemptsResetOnAccept(t *testing.T) {
 	}
 }
 
-func TestManager_Submit_SamePlayerRejectionCountsTowardFailedAttempts(t *testing.T) {
-	// The user's explicit choice: same-player rejections DO count.
+func TestManager_Submit_SamePlayerRejectionDoesNotCountTowardFailedAttempts(t *testing.T) {
+	// Same-player rejections aren't a wrong word — just the same player
+	// trying again before someone else's turn — so they must never count
+	// down toward the auto-reset threshold.
 	m := managerWithFailThreshold(t, 2)
 	if _, err := m.StartGame("chan-1", LanguageVI); err != nil {
 		t.Fatalf("unexpected error: %v", err)
@@ -513,9 +515,9 @@ func TestManager_Submit_SamePlayerRejectionCountsTowardFailedAttempts(t *testing
 		t.Fatalf("setup: expected accepted, got rejected: %s", result.Reason)
 	}
 
-	// user-a immediately tries again: rejected for same-player, twice.
-	var lastAutoReset *AutoReset
-	for i := 0; i < 2; i++ {
+	// user-a immediately tries again, repeatedly — well past the
+	// threshold of 2 — and none of it should ever trigger an auto-reset.
+	for i := 0; i < 5; i++ {
 		result, autoReset, err := m.Submit("chan-1", "user-a", "béo phì")
 		if err != nil {
 			t.Fatalf("unexpected error: %v", err)
@@ -526,14 +528,15 @@ func TestManager_Submit_SamePlayerRejectionCountsTowardFailedAttempts(t *testing
 		if result.Kind != RejectSamePlayer {
 			t.Fatalf("setup: expected RejectSamePlayer, got %q", result.Kind)
 		}
-		lastAutoReset = autoReset
+		if autoReset != nil {
+			t.Fatalf("attempt %d: expected no auto-reset from same-player rejections, got %+v", i, autoReset)
+		}
+		if strings.Contains(result.Reason, "còn") {
+			t.Errorf("attempt %d: Reason = %q, must not be annotated with a remaining-attempts countdown", i, result.Reason)
+		}
 	}
-
-	if lastAutoReset == nil {
-		t.Fatal("expected same-player rejections to count toward the failed-attempts reset")
-	}
-	if lastAutoReset.Reason != AutoResetTooManyFailures {
-		t.Errorf("Reason = %q, want %q", lastAutoReset.Reason, AutoResetTooManyFailures)
+	if !m.HasActiveGame("chan-1") {
+		t.Error("expected the game to still be active")
 	}
 }
 

@@ -171,13 +171,16 @@ func (m *Manager) HasActiveGame(channelID string) bool {
 //   - AutoResetStuck: the submission is accepted and the resulting chain
 //     is now a dead end — CanChain returns false, meaning no dictionary
 //     word could continue it.
-//   - AutoResetTooManyFailures: the submission is rejected (for any
-//     reason, including RejectSamePlayer) and Game.FailedAttempts, which
-//     counts consecutive rejections since the last accepted word, reaches
+//   - AutoResetTooManyFailures: the submission is rejected for a reason
+//     other than RejectSamePlayer, and Game.FailedAttempts, which counts
+//     consecutive such rejections since the last accepted word, reaches
 //     Manager.maxFailedAttempts. maxFailedAttempts <= 0 disables this
 //     check. An accepted word resets the counter to 0. Below the
 //     threshold, the rejection's Reason text is annotated with the
 //     number of attempts remaining before a reset would occur.
+//     RejectSamePlayer never touches the counter — it isn't a wrong
+//     word, just the same player trying again before someone else's
+//     turn, so it doesn't count down toward the auto-reset.
 func (m *Manager) Submit(channelID, userID, raw string) (SubmitResult, *AutoReset, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -196,6 +199,10 @@ func (m *Manager) Submit(channelID, userID, raw string) (SubmitResult, *AutoRese
 			summary, newGame := m.resetLocked(channelID, game)
 			return result, &AutoReset{ChannelID: channelID, EndedSummary: summary, NewGame: newGame, Reason: AutoResetStuck}, nil
 		}
+		return result, nil, nil
+	}
+
+	if result.Kind == RejectSamePlayer {
 		return result, nil, nil
 	}
 
