@@ -283,3 +283,18 @@ play.
 - Duel history/leaderboard.
 - Spectator-visible turn countdown (e.g. a live-updating "⏳ 12s left"
   message) — v1 only reveals the timeout when it actually fires.
+
+## Implementation-Time Deviations
+
+- `Duel` gained an unexported `timer *time.Timer` field (not in this
+  design's original struct sketch) so `Manager` can stop/rearm the
+  per-turn timer directly on the duel it belongs to. Purely additive,
+  no public API change.
+- A concurrency hazard was found during implementation review: a turn
+  timer firing at nearly the same instant as a valid `Submit` could race
+  for the manager's lock and, if the timer's stale fire lost then won
+  the race, wrongly end the duel against the player who had just started
+  their new turn. Fixed by adding `Duel.turnSeq int`, incremented each
+  time a turn timer is (re)armed; the timer's fire handler checks the
+  sequence under the lock and no-ops if it's stale. No design-level
+  change — this is an internal correctness fix within `Manager`.

@@ -23,6 +23,22 @@ Bot Discord chơi trò nối từ (tiếng Việt và tiếng Anh).
   nhận sẽ đặt lại bộ đếm về 0. Áp dụng cho cả tiếng Việt và tiếng Anh. Đặt
   `MAX_FAILED_ATTEMPTS=0` để tắt.
 
+## Chế độ đấu 1-1 (Duel)
+
+- `/wordchain duel opponent:<user> language:<vi|en>` — thách đấu 1-1 với
+  người chơi khác. Đối thủ có 60 giây để bấm "Chấp nhận" hoặc "Từ chối".
+- Khi chấp nhận, bot tạo một thread riêng cho trận đấu. Bot chọn ngẫu
+  nhiên một từ đầu tiên (luôn đảm bảo có thể nối tiếp được), người thách
+  đấu đi trước, sau đó luân phiên.
+- **Luật đấu 1-1 nghiêm ngặt hơn chế độ thường**: dấu tiếng Việt phải
+  chính xác tuyệt đối (không bỏ qua dấu), mỗi người có 30 giây cho mỗi
+  lượt. Nối sai hoặc hết giờ là thua ngay lập tức — không có cơ hội thử
+  lại.
+- Trận đấu kết thúc với một thông báo trong thread: người thắng, lý do
+  người thua, toàn bộ chuỗi từ, và tổng số từ. Thread không bị xoá hay
+  khoá sau khi trận đấu kết thúc.
+- Mỗi người chỉ có thể tham gia một thách đấu/trận đấu tại một thời điểm.
+
 ## Luật chơi
 
 - **Tiếng Việt**: mỗi từ gồm đúng 2 âm tiết; âm tiết đầu của từ mới phải
