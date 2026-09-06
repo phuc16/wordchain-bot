@@ -62,6 +62,22 @@ func TestSubmit_VI_WrongStartingSyllable(t *testing.T) {
 	}
 }
 
+func TestSubmit_VI_WrongStartingSyllable_MessageShowsRealDiacritics(t *testing.T) {
+	// Regression test: comparison is diacritic-insensitive, but the
+	// rejection message must show the previous word's ACTUAL syllable
+	// (with correct diacritics, e.g. "nhựa"), not the stripped comparison
+	// form ("nhua") — matching a real word is what players expect to see.
+	dict := fixtureDict(t, "vỏ nhựa", "con mèo")
+	g := NewGame("chan-1", LanguageVI, "vỏ nhựa")
+
+	result := Submit(g, dict, "user-a", "con mèo")
+
+	want := "❌ Từ phải bắt đầu bằng \"nhựa\"."
+	if result.Reason != want {
+		t.Errorf("Reason = %q, want %q", result.Reason, want)
+	}
+}
+
 func TestSubmit_VI_AlreadyUsed(t *testing.T) {
 	dict := fixtureDict(t, "con mèo", "mèo béo")
 	g := NewGame("chan-1", LanguageVI, "con mèo")
@@ -189,7 +205,7 @@ func TestSubmit_RejectionReasons(t *testing.T) {
 
 		result := Submit(g, dict, "user-a", "béo bụng")
 
-		want := "❌ Từ phải bắt đầu bằng \"meo\"."
+		want := "❌ Từ phải bắt đầu bằng \"mèo\"."
 		if result.Reason != want {
 			t.Errorf("Reason = %q, want %q", result.Reason, want)
 		}

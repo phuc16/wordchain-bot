@@ -81,10 +81,15 @@ func validateVIChain(prev, candidate string) (reason string, ok bool) {
 		return "❌ Từ phải gồm đúng 2 âm tiết.", false
 	}
 
-	prevSyllables := textnorm.Syllables(textnorm.ComparableKey(prev))
-	expected := prevSyllables[len(prevSyllables)-1]
-	if newSyllables[0] != expected {
-		return fmt.Sprintf("❌ Từ phải bắt đầu bằng \"%s\".", expected), false
+	// Comparison is diacritic-insensitive, but the message shown to
+	// players must display prev's real syllable (with correct diacritics)
+	// — not the stripped comparison form, which isn't a real word.
+	prevCompareSyllables := textnorm.Syllables(textnorm.ComparableKey(prev))
+	expectedCompare := prevCompareSyllables[len(prevCompareSyllables)-1]
+	if newSyllables[0] != expectedCompare {
+		prevDisplaySyllables := textnorm.Syllables(textnorm.NormalizeSpacing(prev))
+		expectedDisplay := prevDisplaySyllables[len(prevDisplaySyllables)-1]
+		return fmt.Sprintf("❌ Từ phải bắt đầu bằng \"%s\".", expectedDisplay), false
 	}
 
 	return "", true
