@@ -15,10 +15,13 @@ Bot Discord chơi trò nối từ (tiếng Việt và tiếng Anh).
   hoặc không tồn tại), ván hiện tại kết thúc và một ván mới cùng ngôn ngữ
   bắt đầu ngay lập tức, kèm thông báo trong kênh. Áp dụng cho cả tiếng
   Việt và tiếng Anh, không cần chờ.
-- Riêng ván tiếng Việt còn có mốc dự phòng `VI_HARD_RESET_MINUTES` (mặc
-  định 60): nếu quá lâu (mặc định 1 tiếng) mà không ai nối đúng, ván sẽ tự
-  reset **dù từ cuối vẫn còn có thể nối được**. Không áp dụng cho ván
-  tiếng Anh. Đặt `VI_HARD_RESET_MINUTES=0` để tắt.
+- Tự động reset khi mọi người bí (không tìm ra từ để nối): nếu có
+  `MAX_FAILED_ATTEMPTS` (mặc định 10) lần thử liên tiếp đều bị từ chối kể
+  từ từ đúng gần nhất — kể cả khi cùng một người thử lại nhiều lần — ván
+  tự kết thúc và bắt đầu ván mới cùng ngôn ngữ. Mỗi lần bị từ chối (trước
+  khi đạt ngưỡng), bot sẽ báo còn bao nhiêu lần thử nữa. Một từ được chấp
+  nhận sẽ đặt lại bộ đếm về 0. Áp dụng cho cả tiếng Việt và tiếng Anh. Đặt
+  `MAX_FAILED_ATTEMPTS=0` để tắt.
 
 ## Luật chơi
 

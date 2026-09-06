@@ -22,7 +22,13 @@ type Game struct {
 	used           map[string]struct{}
 	LastPlayerID   string
 	Contributions  map[string]int
-	LastActivityAt time.Time // updated on each accepted submission; used for idle-reset
+	LastActivityAt time.Time // updated on each accepted submission
+	// FailedAttempts counts consecutive rejected submissions since the
+	// last accepted word (reset to 0 on acceptance). Maintained by
+	// Manager.Submit, not by the pure Submit function — it reflects a
+	// policy decision (when to give up on a stuck game), not chain-
+	// validation logic.
+	FailedAttempts int
 }
 
 // NewGame creates a new game seeded with the given first word.

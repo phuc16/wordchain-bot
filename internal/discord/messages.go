@@ -45,6 +45,6 @@ func (c *Client) onMessageCreate(s *discordgo.Session, m *discordgo.MessageCreat
 	}
 
 	if autoReset != nil {
-		c.notifyAutoReset(*autoReset, 0)
+		c.notifyAutoReset(*autoReset)
 	}
 }

@@ -39,9 +39,9 @@ func main() {
 	log.Info().Int("vi_words", viDict.Size()).Int("en_words", enDict.Size()).Msg("dictionaries loaded")
 
 	rng := rand.New(rand.NewSource(time.Now().UnixNano()))
-	manager := wordchain.NewManager(viDict, enDict, rng)
+	manager := wordchain.NewManager(viDict, enDict, rng, cfg.MaxFailedAttempts)
 
-	client, err := discord.NewClient(cfg.DiscordToken, cfg.DiscordGuildID, manager, cfg.VIHardResetMinutes)
+	client, err := discord.NewClient(cfg.DiscordToken, cfg.DiscordGuildID, manager)
 	if err != nil {
 		log.Fatal().Err(err).Msg("failed to create discord client")
 	}

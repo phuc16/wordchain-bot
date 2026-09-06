@@ -2,9 +2,9 @@ package wordchain
 
 import (
 	"errors"
+	"fmt"
 	"math/rand"
 	"sync"
-	"time"
 
 	"github.com/phuc16/wordchain-bot/internal/dictionary"
 )
@@ -20,21 +20,25 @@ var (
 
 // Manager tracks all active games across channels. Safe for concurrent use.
 type Manager struct {
-	mu    sync.Mutex
-	games map[string]*Game
-	dicts map[Language]*dictionary.Dictionary
-	rng   *rand.Rand
+	mu                sync.Mutex
+	games             map[string]*Game
+	dicts             map[Language]*dictionary.Dictionary
+	rng               *rand.Rand
+	maxFailedAttempts int // 0 disables the failed-attempts auto-reset
 }
 
-// NewManager creates a Manager backed by the given per-language dictionaries.
-func NewManager(viDict, enDict *dictionary.Dictionary, rng *rand.Rand) *Manager {
+// NewManager creates a Manager backed by the given per-language
+// dictionaries. maxFailedAttempts <= 0 disables the failed-attempts
+// auto-reset entirely (see Submit).
+func NewManager(viDict, enDict *dictionary.Dictionary, rng *rand.Rand, maxFailedAttempts int) *Manager {
 	return &Manager{
 		games: make(map[string]*Game),
 		dicts: map[Language]*dictionary.Dictionary{
 			LanguageVI: viDict,
 			LanguageEN: enDict,
 		},
-		rng: rng,
+		rng:               rng,
+		maxFailedAttempts: maxFailedAttempts,
 	}
 }
 
@@ -112,49 +116,19 @@ const (
 	// no dictionary word could still continue the resulting chain
 	// (CanChain returned false). Applies to both languages.
 	AutoResetStuck AutoResetReason = "stuck"
-	// AutoResetForceEnd: idle past the Vietnamese-only force-end
-	// threshold, regardless of whether a continuation is still possible.
-	AutoResetForceEnd AutoResetReason = "force_end"
+	// AutoResetTooManyFailures: Game.FailedAttempts reached
+	// Manager.maxFailedAttempts — enough consecutive rejected submissions
+	// since the last accepted word that the group is presumed unable to
+	// find a valid continuation. Applies to both languages.
+	AutoResetTooManyFailures AutoResetReason = "too_many_failures"
 )
 
-// AutoReset describes one channel's game that was automatically reset,
-// either immediately on a dead-end submission (see Submit) or by
-// CheckForceEndGames.
+// AutoReset describes one channel's game that Submit automatically reset.
 type AutoReset struct {
 	ChannelID    string
 	EndedSummary Summary
 	NewGame      *Game
 	Reason       AutoResetReason
-}
-
-// CheckForceEndGames is a Vietnamese-only fallback: any VI game idle for at
-// least viForceEndAfter is reset unconditionally, regardless of CanChain —
-// this is a hard ceiling independent of the immediate stuck-detection in
-// Submit, for the case where a continuation technically exists but nobody
-// has found it in a very long time. Never applies to English games.
-// viForceEndAfter <= 0 disables this entirely. Returns one AutoReset per
-// channel reset; callers are expected to notify each channel.
-func (m *Manager) CheckForceEndGames(viForceEndAfter time.Duration) []AutoReset {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-
-	if viForceEndAfter <= 0 {
-		return nil
-	}
-
-	var resets []AutoReset
-	now := time.Now()
-	for channelID, game := range m.games {
-		if game.Language != LanguageVI {
-			continue
-		}
-		if now.Sub(game.LastActivityAt) < viForceEndAfter {
-			continue
-		}
-		summary, newGame := m.resetLocked(channelID, game)
-		resets = append(resets, AutoReset{ChannelID: channelID, EndedSummary: summary, NewGame: newGame, Reason: AutoResetForceEnd})
-	}
-	return resets
 }
 
 // HasActiveGame reports whether channelID currently has a running game.
@@ -168,11 +142,20 @@ func (m *Manager) HasActiveGame(channelID string) bool {
 // Submit routes a word submission to the active game in channelID. Returns
 // ErrNoActiveGame if none is running there.
 //
-// If the submission is accepted and the resulting chain is now a dead end
-// (CanChain returns false — no dictionary word could continue it), the
-// game is immediately reset in place rather than waiting for any later
-// poll, and the returned *AutoReset describes what happened (nil
-// otherwise, including on any rejected submission).
+// Two conditions immediately reset the game in place (atomically, in this
+// same call) rather than waiting for any later poll, and are reported via
+// the returned *AutoReset (nil otherwise):
+//
+//   - AutoResetStuck: the submission is accepted and the resulting chain
+//     is now a dead end — CanChain returns false, meaning no dictionary
+//     word could continue it.
+//   - AutoResetTooManyFailures: the submission is rejected (for any
+//     reason, including RejectSamePlayer) and Game.FailedAttempts, which
+//     counts consecutive rejections since the last accepted word, reaches
+//     Manager.maxFailedAttempts. maxFailedAttempts <= 0 disables this
+//     check. An accepted word resets the counter to 0. Below the
+//     threshold, the rejection's Reason text is annotated with the
+//     number of attempts remaining before a reset would occur.
 func (m *Manager) Submit(channelID, userID, raw string) (SubmitResult, *AutoReset, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -185,10 +168,26 @@ func (m *Manager) Submit(channelID, userID, raw string) (SubmitResult, *AutoRese
 	dict := m.dicts[game.Language]
 	result := Submit(game, dict, userID, raw)
 
-	if result.Accepted && !CanChain(game, dict) {
-		summary, newGame := m.resetLocked(channelID, game)
-		return result, &AutoReset{ChannelID: channelID, EndedSummary: summary, NewGame: newGame, Reason: AutoResetStuck}, nil
+	if result.Accepted {
+		game.FailedAttempts = 0
+		if !CanChain(game, dict) {
+			summary, newGame := m.resetLocked(channelID, game)
+			return result, &AutoReset{ChannelID: channelID, EndedSummary: summary, NewGame: newGame, Reason: AutoResetStuck}, nil
+		}
+		return result, nil, nil
 	}
 
+	if m.maxFailedAttempts <= 0 {
+		return result, nil, nil
+	}
+
+	game.FailedAttempts++
+	if game.FailedAttempts >= m.maxFailedAttempts {
+		summary, newGame := m.resetLocked(channelID, game)
+		return result, &AutoReset{ChannelID: channelID, EndedSummary: summary, NewGame: newGame, Reason: AutoResetTooManyFailures}, nil
+	}
+
+	remaining := m.maxFailedAttempts - game.FailedAttempts
+	result.Reason = fmt.Sprintf("%s (còn %d lần thử trước khi ván tự động reset)", result.Reason, remaining)
 	return result, nil, nil
 }

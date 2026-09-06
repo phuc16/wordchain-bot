@@ -5,8 +5,8 @@ import (
 	"math/rand"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
-	"time"
 
 	"github.com/phuc16/wordchain-bot/internal/dictionary"
 )
@@ -36,7 +36,7 @@ func testManager(t *testing.T) *Manager {
 		t.Fatalf("failed to load en dict: %v", err)
 	}
 
-	return NewManager(viDict, enDict, rand.New(rand.NewSource(0)))
+	return NewManager(viDict, enDict, rand.New(rand.NewSource(0)), 0)
 }
 
 func TestManager_StartGame(t *testing.T) {
@@ -211,7 +211,7 @@ func deadEndManager(t *testing.T) *Manager {
 		t.Fatalf("failed to load en dict: %v", err)
 	}
 
-	return NewManager(viDict, enDict, rand.New(rand.NewSource(0)))
+	return NewManager(viDict, enDict, rand.New(rand.NewSource(0)), 0)
 }
 
 func TestManager_Submit_ImmediatelyAutoResetsOnDeadEnd_VI(t *testing.T) {
@@ -314,79 +314,186 @@ func TestManager_Submit_NoAutoResetOnRejectedSubmission(t *testing.T) {
 	}
 }
 
-func TestManager_CheckForceEndGames_ResetsPastThreshold(t *testing.T) {
-	// The user's exact requirement: keep the 60-minute Vietnamese-only
-	// unconditional force-end, independent of chainability.
-	m := testManager(t) // VI: a continuation exists — must reset anyway
+// managerWithFailThreshold builds a Manager like testManager (a
+// continuation always remains available, so acceptances don't trigger the
+// dead-end path and interfere with these tests), but with a configurable
+// maxFailedAttempts instead of the disabled (0) default.
+func managerWithFailThreshold(t *testing.T, maxFailedAttempts int) *Manager {
+	t.Helper()
+	dir := t.TempDir()
+
+	viPath := filepath.Join(dir, "vi.txt")
+	if err := os.WriteFile(viPath, []byte("con mèo\nmèo béo\nbéo phì\n"), 0o644); err != nil {
+		t.Fatalf("failed to write vi fixture: %v", err)
+	}
+	enPath := filepath.Join(dir, "en.txt")
+	if err := os.WriteFile(enPath, []byte("apple\nelephant\ntiger\n"), 0o644); err != nil {
+		t.Fatalf("failed to write en fixture: %v", err)
+	}
+
+	viDict, err := dictionary.Load(viPath)
+	if err != nil {
+		t.Fatalf("failed to load vi dict: %v", err)
+	}
+	enDict, err := dictionary.Load(enPath)
+	if err != nil {
+		t.Fatalf("failed to load en dict: %v", err)
+	}
+
+	return NewManager(viDict, enDict, rand.New(rand.NewSource(0)), maxFailedAttempts)
+}
+
+func TestManager_Submit_TooManyFailedAttempts_VI(t *testing.T) {
+	// The user's exact requirement: reset once everyone has failed to
+	// chain the word N times in a row, regardless of elapsed wall-clock
+	// time — replacing the old flat force-end timer.
+	m := managerWithFailThreshold(t, 3)
 	if _, err := m.StartGame("chan-1", LanguageVI); err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
-	m.games["chan-1"].LastActivityAt = time.Now().Add(-90 * time.Minute)
 
-	resets := m.CheckForceEndGames(60 * time.Minute)
+	var lastAutoReset *AutoReset
+	for i := 0; i < 3; i++ {
+		_, autoReset, err := m.Submit("chan-1", "user-a", "khong-hop-le")
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		lastAutoReset = autoReset
+	}
 
-	if len(resets) != 1 {
-		t.Fatalf("len(resets) = %d, want 1", len(resets))
+	if lastAutoReset == nil {
+		t.Fatal("expected a non-nil AutoReset after 3 consecutive failed attempts")
 	}
-	if resets[0].ChannelID != "chan-1" {
-		t.Errorf("ChannelID = %q, want %q", resets[0].ChannelID, "chan-1")
-	}
-	if resets[0].Reason != AutoResetForceEnd {
-		t.Errorf("Reason = %q, want %q", resets[0].Reason, AutoResetForceEnd)
+	if lastAutoReset.Reason != AutoResetTooManyFailures {
+		t.Errorf("Reason = %q, want %q", lastAutoReset.Reason, AutoResetTooManyFailures)
 	}
 	if !m.HasActiveGame("chan-1") {
-		t.Error("expected a fresh active game in chan-1 after the force-end reset")
+		t.Error("expected a fresh active game in chan-1 after the too-many-failures reset")
 	}
 }
 
-func TestManager_CheckForceEndGames_DoesNotApplyToEnglish(t *testing.T) {
-	m := testManager(t)
+func TestManager_Submit_TooManyFailedAttempts_EN(t *testing.T) {
+	m := managerWithFailThreshold(t, 2)
 	if _, err := m.StartGame("chan-1", LanguageEN); err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
-	m.games["chan-1"].LastActivityAt = time.Now().Add(-90 * time.Minute)
 
-	resets := m.CheckForceEndGames(60 * time.Minute)
+	if _, _, err := m.Submit("chan-1", "user-a", "zzz-not-a-word"); err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	_, autoReset, err := m.Submit("chan-1", "user-a", "zzz-not-a-word-2")
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
 
-	if len(resets) != 0 {
-		t.Errorf("resets = %v, want none — force-end is Vietnamese-only", resets)
+	if autoReset == nil {
+		t.Fatal("expected a non-nil AutoReset after 2 consecutive failed attempts")
+	}
+	if autoReset.Reason != AutoResetTooManyFailures {
+		t.Errorf("Reason = %q, want %q", autoReset.Reason, AutoResetTooManyFailures)
 	}
 }
 
-func TestManager_CheckForceEndGames_LeavesRecentGamesAlone(t *testing.T) {
-	m := testManager(t)
+func TestManager_Submit_FailedAttemptsResetOnAccept(t *testing.T) {
+	m := managerWithFailThreshold(t, 3)
 	if _, err := m.StartGame("chan-1", LanguageVI); err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
-	// LastActivityAt defaults to "now" — well within the threshold.
 
-	resets := m.CheckForceEndGames(60 * time.Minute)
+	// Two failed attempts, then an accepted word: the streak must reset to
+	// 0 rather than carrying over, so two MORE failures afterward should
+	// not yet trigger a reset (2 < 3), even though 2 + 2 >= 3.
+	for i := 0; i < 2; i++ {
+		if _, _, err := m.Submit("chan-1", "user-a", "khong-hop-le"); err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+	}
+	if result, autoReset, err := m.Submit("chan-1", "user-a", "mèo béo"); err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	} else if !result.Accepted {
+		t.Fatalf("setup: expected accepted, got rejected: %s", result.Reason)
+	} else if autoReset != nil {
+		t.Fatalf("setup: unexpected auto-reset on acceptance: %+v", autoReset)
+	}
 
-	if len(resets) != 0 {
-		t.Errorf("resets = %v, want none — game is not past the threshold", resets)
+	for i := 0; i < 2; i++ {
+		_, autoReset, err := m.Submit("chan-1", "user-b", "khong-hop-le")
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		if autoReset != nil {
+			t.Fatalf("expected no auto-reset yet (streak reset by the acceptance), got %+v", autoReset)
+		}
+	}
+	if !m.HasActiveGame("chan-1") {
+		t.Error("expected the game to still be active")
 	}
 }
 
-func TestManager_CheckForceEndGames_DisabledWhenZero(t *testing.T) {
-	m := testManager(t)
+func TestManager_Submit_SamePlayerRejectionCountsTowardFailedAttempts(t *testing.T) {
+	// The user's explicit choice: same-player rejections DO count.
+	m := managerWithFailThreshold(t, 2)
 	if _, err := m.StartGame("chan-1", LanguageVI); err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
-	m.games["chan-1"].LastActivityAt = time.Now().Add(-24 * time.Hour)
+	if result, _, err := m.Submit("chan-1", "user-a", "mèo béo"); err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	} else if !result.Accepted {
+		t.Fatalf("setup: expected accepted, got rejected: %s", result.Reason)
+	}
 
-	resets := m.CheckForceEndGames(0)
+	// user-a immediately tries again: rejected for same-player, twice.
+	var lastAutoReset *AutoReset
+	for i := 0; i < 2; i++ {
+		result, autoReset, err := m.Submit("chan-1", "user-a", "béo phì")
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		if result.Accepted {
+			t.Fatalf("setup: expected same-player rejection, got accepted")
+		}
+		if result.Kind != RejectSamePlayer {
+			t.Fatalf("setup: expected RejectSamePlayer, got %q", result.Kind)
+		}
+		lastAutoReset = autoReset
+	}
 
-	if len(resets) != 0 {
-		t.Errorf("resets = %v, want none — viForceEndAfter=0 disables the fallback", resets)
+	if lastAutoReset == nil {
+		t.Fatal("expected same-player rejections to count toward the failed-attempts reset")
+	}
+	if lastAutoReset.Reason != AutoResetTooManyFailures {
+		t.Errorf("Reason = %q, want %q", lastAutoReset.Reason, AutoResetTooManyFailures)
 	}
 }
 
-func TestManager_CheckForceEndGames_NoActiveGames(t *testing.T) {
-	m := testManager(t)
+func TestManager_Submit_FailedAttemptsDisabledWhenZero(t *testing.T) {
+	m := managerWithFailThreshold(t, 0)
+	if _, err := m.StartGame("chan-1", LanguageVI); err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
 
-	resets := m.CheckForceEndGames(60 * time.Minute)
+	for i := 0; i < 50; i++ {
+		_, autoReset, err := m.Submit("chan-1", "user-a", "khong-hop-le")
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		if autoReset != nil {
+			t.Fatalf("maxFailedAttempts=0 must disable this reset entirely, got %+v", autoReset)
+		}
+	}
+}
 
-	if len(resets) != 0 {
-		t.Errorf("resets = %v, want none — no games running", resets)
+func TestManager_Submit_RejectionMessageShowsRemainingAttempts(t *testing.T) {
+	m := managerWithFailThreshold(t, 3)
+	if _, err := m.StartGame("chan-1", LanguageVI); err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+
+	result, _, err := m.Submit("chan-1", "user-a", "khong-hop-le")
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if !strings.Contains(result.Reason, "2") {
+		t.Errorf("Reason = %q, want it to mention 2 remaining attempts", result.Reason)
 	}
 }

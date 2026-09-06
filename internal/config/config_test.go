@@ -17,7 +17,7 @@ func TestLoadFromEnv_Defaults(t *testing.T) {
 	t.Setenv("LOG_LEVEL", "")
 	t.Setenv("VI_WORDLIST_PATH", "")
 	t.Setenv("EN_WORDLIST_PATH", "")
-	t.Setenv("VI_HARD_RESET_MINUTES", "")
+	t.Setenv("MAX_FAILED_ATTEMPTS", "")
 
 	cfg, err := LoadFromEnv()
 	if err != nil {
@@ -35,21 +35,21 @@ func TestLoadFromEnv_Defaults(t *testing.T) {
 	if cfg.ENWordlistPath != "data/words_en.txt" {
 		t.Errorf("ENWordlistPath = %q, want %q", cfg.ENWordlistPath, "data/words_en.txt")
 	}
-	if cfg.VIHardResetMinutes != 60 {
-		t.Errorf("VIHardResetMinutes = %d, want 60", cfg.VIHardResetMinutes)
+	if cfg.MaxFailedAttempts != 10 {
+		t.Errorf("MaxFailedAttempts = %d, want 10", cfg.MaxFailedAttempts)
 	}
 }
 
-func TestLoadFromEnv_VIHardResetInvalid_FallsBackToDefault(t *testing.T) {
+func TestLoadFromEnv_MaxFailedAttemptsInvalid_FallsBackToDefault(t *testing.T) {
 	t.Setenv("DISCORD_TOKEN", "test-token")
-	t.Setenv("VI_HARD_RESET_MINUTES", "not-a-number")
+	t.Setenv("MAX_FAILED_ATTEMPTS", "not-a-number")
 
 	cfg, err := LoadFromEnv()
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
-	if cfg.VIHardResetMinutes != 60 {
-		t.Errorf("VIHardResetMinutes = %d, want 60 (fallback on invalid value)", cfg.VIHardResetMinutes)
+	if cfg.MaxFailedAttempts != 10 {
+		t.Errorf("MaxFailedAttempts = %d, want 10 (fallback on invalid value)", cfg.MaxFailedAttempts)
 	}
 }
 
@@ -59,7 +59,7 @@ func TestLoadFromEnv_Overrides(t *testing.T) {
 	t.Setenv("LOG_LEVEL", "debug")
 	t.Setenv("VI_WORDLIST_PATH", "/custom/vi.txt")
 	t.Setenv("EN_WORDLIST_PATH", "/custom/en.txt")
-	t.Setenv("VI_HARD_RESET_MINUTES", "120")
+	t.Setenv("MAX_FAILED_ATTEMPTS", "5")
 
 	cfg, err := LoadFromEnv()
 	if err != nil {
@@ -77,7 +77,7 @@ func TestLoadFromEnv_Overrides(t *testing.T) {
 	if cfg.ENWordlistPath != "/custom/en.txt" {
 		t.Errorf("ENWordlistPath = %q, want %q", cfg.ENWordlistPath, "/custom/en.txt")
 	}
-	if cfg.VIHardResetMinutes != 120 {
-		t.Errorf("VIHardResetMinutes = %d, want 120", cfg.VIHardResetMinutes)
+	if cfg.MaxFailedAttempts != 5 {
+		t.Errorf("MaxFailedAttempts = %d, want 5", cfg.MaxFailedAttempts)
 	}
 }

@@ -178,6 +178,9 @@ func TestSubmit_RejectionReasons(t *testing.T) {
 		if result.Reason != want {
 			t.Errorf("Reason = %q, want %q", result.Reason, want)
 		}
+		if result.Kind != RejectSamePlayer {
+			t.Errorf("Kind = %q, want %q", result.Kind, RejectSamePlayer)
+		}
 	})
 
 	t.Run("wrong syllable", func(t *testing.T) {
@@ -189,6 +192,9 @@ func TestSubmit_RejectionReasons(t *testing.T) {
 		want := "❌ Từ phải bắt đầu bằng \"meo\"."
 		if result.Reason != want {
 			t.Errorf("Reason = %q, want %q", result.Reason, want)
+		}
+		if result.Kind != RejectChainMismatch {
+			t.Errorf("Kind = %q, want %q", result.Kind, RejectChainMismatch)
 		}
 	})
 
@@ -213,6 +219,9 @@ func TestSubmit_RejectionReasons(t *testing.T) {
 		if result.Reason != want {
 			t.Errorf("Reason = %q, want %q", result.Reason, want)
 		}
+		if result.Kind != RejectAlreadyUsed {
+			t.Errorf("Kind = %q, want %q", result.Kind, RejectAlreadyUsed)
+		}
 	})
 
 	t.Run("not in dictionary", func(t *testing.T) {
@@ -225,7 +234,24 @@ func TestSubmit_RejectionReasons(t *testing.T) {
 		if result.Reason != want {
 			t.Errorf("Reason = %q, want %q", result.Reason, want)
 		}
+		if result.Kind != RejectNotInDictionary {
+			t.Errorf("Kind = %q, want %q", result.Kind, RejectNotInDictionary)
+		}
 	})
+}
+
+func TestSubmit_Accepted_KindIsEmpty(t *testing.T) {
+	dict := fixtureDict(t, "con mèo", "mèo béo")
+	g := NewGame("chan-1", LanguageVI, "con mèo")
+
+	result := Submit(g, dict, "user-a", "mèo béo")
+
+	if !result.Accepted {
+		t.Fatalf("expected accepted, got rejected: %s", result.Reason)
+	}
+	if result.Kind != "" {
+		t.Errorf("Kind = %q, want empty on acceptance", result.Kind)
+	}
 }
 
 func TestSubmit_RulePrecedence_SamePlayerBeforeOtherRules(t *testing.T) {

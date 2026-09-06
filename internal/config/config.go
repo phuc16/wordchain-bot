@@ -9,12 +9,12 @@ import (
 // Config holds all runtime configuration for the bot, loaded from
 // environment variables.
 type Config struct {
-	DiscordToken       string
-	DiscordGuildID     string
-	LogLevel           string
-	VIWordlistPath     string
-	ENWordlistPath     string
-	VIHardResetMinutes int // 0 disables; Vietnamese-only fallback, ignores CanChain
+	DiscordToken      string
+	DiscordGuildID    string
+	LogLevel          string
+	VIWordlistPath    string
+	ENWordlistPath    string
+	MaxFailedAttempts int // 0 disables; consecutive rejections since the last accepted word before auto-reset
 }
 
 // LoadFromEnv reads configuration from environment variables. DISCORD_TOKEN
@@ -26,12 +26,12 @@ func LoadFromEnv() (Config, error) {
 	}
 
 	return Config{
-		DiscordToken:       token,
-		DiscordGuildID:     os.Getenv("DISCORD_GUILD_ID"),
-		LogLevel:           envOrDefault("LOG_LEVEL", "info"),
-		VIWordlistPath:     envOrDefault("VI_WORDLIST_PATH", "data/words_vi.txt"),
-		ENWordlistPath:     envOrDefault("EN_WORDLIST_PATH", "data/words_en.txt"),
-		VIHardResetMinutes: envIntOrDefault("VI_HARD_RESET_MINUTES", 60),
+		DiscordToken:      token,
+		DiscordGuildID:    os.Getenv("DISCORD_GUILD_ID"),
+		LogLevel:          envOrDefault("LOG_LEVEL", "info"),
+		VIWordlistPath:    envOrDefault("VI_WORDLIST_PATH", "data/words_vi.txt"),
+		ENWordlistPath:    envOrDefault("EN_WORDLIST_PATH", "data/words_en.txt"),
+		MaxFailedAttempts: envIntOrDefault("MAX_FAILED_ATTEMPTS", 10),
 	}, nil
 }
 

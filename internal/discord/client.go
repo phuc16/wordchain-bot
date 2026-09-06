@@ -2,7 +2,6 @@ package discord
 
 import (
 	"fmt"
-	"time"
 
 	"github.com/bwmarrin/discordgo"
 
@@ -11,21 +10,18 @@ import (
 
 // Client wraps a discordgo session and wires it to a wordchain.Manager.
 type Client struct {
-	session          *discordgo.Session
-	guildID          string
-	manager          *wordchain.Manager
-	command          *discordgo.ApplicationCommand
-	viForceEndAfter  time.Duration
-	stopForceEndPoll chan struct{}
+	session *discordgo.Session
+	guildID string
+	manager *wordchain.Manager
+	command *discordgo.ApplicationCommand
 }
 
 // NewClient creates a Client and registers its event handlers. It does not
 // open the connection or register slash commands yet — call Open for that.
-// Dead-end games (no dictionary word could continue the chain) are reset
-// immediately on the triggering submission, for both languages — see
-// wordchain.Manager.Submit. viHardResetMinutes <= 0 disables the
-// Vietnamese-only force-end fallback (see wordchain.Manager.CheckForceEndGames).
-func NewClient(token, guildID string, manager *wordchain.Manager, viHardResetMinutes int) (*Client, error) {
+// Auto-resets (dead-end chains and too-many-failed-attempts, see
+// wordchain.Manager.Submit) are detected synchronously on the triggering
+// submission — there is no background polling in this package.
+func NewClient(token, guildID string, manager *wordchain.Manager) (*Client, error) {
 	session, err := discordgo.New("Bot " + token)
 	if err != nil {
 		return nil, fmt.Errorf("create discordgo session: %w", err)
@@ -33,11 +29,9 @@ func NewClient(token, guildID string, manager *wordchain.Manager, viHardResetMin
 	session.Identify.Intents = discordgo.IntentsGuildMessages | discordgo.IntentMessageContent
 
 	c := &Client{
-		session:          session,
-		guildID:          guildID,
-		manager:          manager,
-		viForceEndAfter:  time.Duration(viHardResetMinutes) * time.Minute,
-		stopForceEndPoll: make(chan struct{}),
+		session: session,
+		guildID: guildID,
+		manager: manager,
 	}
 	session.AddHandler(c.onInteractionCreate)
 	session.AddHandler(c.onMessageCreate)
@@ -59,15 +53,11 @@ func (c *Client) Open() error {
 	}
 	c.command = cmd
 
-	go c.runForceEndChecker(c.viForceEndAfter, c.stopForceEndPoll)
-
 	return nil
 }
 
-// Close deregisters the /wordchain command, stops the force-end poller,
-// and closes the session.
+// Close deregisters the /wordchain command and closes the session.
 func (c *Client) Close() error {
-	close(c.stopForceEndPoll)
 	if c.command != nil {
 		_ = c.session.ApplicationCommandDelete(c.session.State.User.ID, c.guildID, c.command.ID)
 	}

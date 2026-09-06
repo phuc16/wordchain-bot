@@ -9,10 +9,26 @@ import (
 	"github.com/phuc16/wordchain-bot/internal/textnorm"
 )
 
+// RejectKind machine-readably classifies why a submission was rejected
+// (empty/zero-value "" when Accepted). Distinct from Reason, which is the
+// Vietnamese display text — Kind lets callers like Manager make policy
+// decisions (e.g. whether a rejection should count toward a failed-
+// attempts limit) without string-matching Reason.
+type RejectKind string
+
+const (
+	RejectSamePlayer      RejectKind = "same_player"
+	RejectChainMismatch   RejectKind = "chain_mismatch"
+	RejectAlreadyUsed     RejectKind = "already_used"
+	RejectNotInDictionary RejectKind = "not_in_dictionary"
+	RejectInvalidLanguage RejectKind = "invalid_language"
+)
+
 // SubmitResult reports the outcome of a single word submission.
 type SubmitResult struct {
 	Accepted bool
-	Reason   string // Vietnamese, user-facing explanation when Accepted is false
+	Reason   string     // Vietnamese, user-facing explanation when Accepted is false
+	Kind     RejectKind // "" when Accepted
 }
 
 // Submit validates raw against g's current chain state and, if valid,
@@ -23,7 +39,7 @@ func Submit(g *Game, dict *dictionary.Dictionary, userID, raw string) SubmitResu
 	trimmed := textnorm.NormalizeSpacing(raw)
 
 	if g.LastPlayerID == userID {
-		return SubmitResult{Accepted: false, Reason: "❌ Bạn vừa nối rồi, hãy đợi người khác nối tiếp."}
+		return SubmitResult{Accepted: false, Reason: "❌ Bạn vừa nối rồi, hãy đợi người khác nối tiếp.", Kind: RejectSamePlayer}
 	}
 
 	prev := g.Chain[len(g.Chain)-1]
@@ -31,23 +47,23 @@ func Submit(g *Game, dict *dictionary.Dictionary, userID, raw string) SubmitResu
 	switch g.Language {
 	case LanguageVI:
 		if reason, ok := validateVIChain(prev, trimmed); !ok {
-			return SubmitResult{Accepted: false, Reason: reason}
+			return SubmitResult{Accepted: false, Reason: reason, Kind: RejectChainMismatch}
 		}
 	case LanguageEN:
 		if reason, ok := validateENChain(prev, trimmed); !ok {
-			return SubmitResult{Accepted: false, Reason: reason}
+			return SubmitResult{Accepted: false, Reason: reason, Kind: RejectChainMismatch}
 		}
 	default:
-		return SubmitResult{Accepted: false, Reason: "❌ Ngôn ngữ ván chơi không hợp lệ."}
+		return SubmitResult{Accepted: false, Reason: "❌ Ngôn ngữ ván chơi không hợp lệ.", Kind: RejectInvalidLanguage}
 	}
 
 	key := textnorm.ComparableKey(trimmed)
 	if _, used := g.used[key]; used {
-		return SubmitResult{Accepted: false, Reason: "❌ Từ này đã được dùng trong ván này rồi."}
+		return SubmitResult{Accepted: false, Reason: "❌ Từ này đã được dùng trong ván này rồi.", Kind: RejectAlreadyUsed}
 	}
 
 	if !dict.Contains(trimmed) {
-		return SubmitResult{Accepted: false, Reason: "❌ Không tìm thấy từ này trong từ điển."}
+		return SubmitResult{Accepted: false, Reason: "❌ Không tìm thấy từ này trong từ điển.", Kind: RejectNotInDictionary}
 	}
 
 	g.Chain = append(g.Chain, trimmed)

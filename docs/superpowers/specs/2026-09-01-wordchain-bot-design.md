@@ -174,7 +174,7 @@ round-trip for posting the reaction/reply.
 `internal/discord/messages.go`'s `onMessageCreate` checks the returned
 `*AutoReset` after handling the normal accept/reject reaction and, if
 non-nil, immediately posts the reset notification via
-`Client.notifyAutoReset` (`internal/discord/forceend.go`) — no polling
+`Client.notifyAutoReset` (`internal/discord/autoreset.go`) — no polling
 goroutine involved for this path at all.
 
 ## Vietnamese Dictionary Update (added 2026-09-02)
@@ -207,31 +207,42 @@ stripping its diacritic produces `"tay"`, a real — if obscure — English
 dictionary word. Vietnamese mode is unaffected: `"ra về"` still chains to
 `"ve vãn"` exactly as before.
 
-## Vietnamese-Only Force-End Fallback (added 2026-09-03, revised 2026-09-04)
+## Failed-Attempts Auto-Reset (added 2026-09-03, replaced 2026-09-06)
 
-The immediate dead-end reset (above) can leave a Vietnamese game open
-indefinitely as long as *some* dictionary continuation remains, even if no
-human has actually found it in a very long time. `Manager.CheckForceEndGames(viForceEndAfter time.Duration) []AutoReset`
-is a separate, simpler periodic check: for `LanguageVI` games only, if
-`time.Since(LastActivityAt) >= viForceEndAfter` the game resets
-unconditionally — no `CanChain` involved at all. English games are
-entirely unaffected by this path.
+**2026-09-03 version (now removed):** a Vietnamese-only 60-minute
+unconditional timer (`VI_HARD_RESET_MINUTES`/`CheckForceEndGames`),
+independent of `CanChain`, polled every 30s by a background goroutine.
+Live use showed this fired on its own schedule regardless of whether
+anyone was actually trying, and felt like unwanted spam during ordinary
+lulls in activity (lunch breaks, overnight gaps) rather than tracking
+genuine "nobody can solve this" situations.
 
-`AutoReset` (renamed from `IdleReset`) carries a `Reason`
-(`AutoResetStuck` | `AutoResetForceEnd`) so `internal/discord`'s
-notification message (`Client.notifyAutoReset`) can explain which
-condition fired, whichever of the two paths triggered it.
-`internal/discord.Client.runForceEndChecker` (`internal/discord/forceend.go`)
-runs a background goroutine (started in `Open`, stopped in `Close` via
-`stopForceEndPoll`) that polls `CheckForceEndGames` every 30 seconds
-(`forceEndCheckInterval`) — this poll only exists for this unconditional
-timeout; it plays no role in dead-end detection anymore.
+**2026-09-06 replacement:** an attempt-based signal instead of a wall-clock
+one. `Game.FailedAttempts int` counts consecutive *rejected* submissions
+since the last accepted word — every rejection reason counts, including
+`RejectSamePlayer` (a deliberate choice: a single impatient player
+repeatedly failing is still evidence nobody has the next word). An
+accepted word resets the counter to 0.
 
-Configurable via `VI_HARD_RESET_MINUTES` (default 60; `0` disables).
-Verified end-to-end against the real dictionaries: a VI game seeded from
-the real 50k-word dictionary (`CanChain` = true, genuinely still
-continuable) still resets once past the force-end threshold; an EN game
-in the identical idle state does not.
+`Manager.Submit` checks this after handling a rejection: if
+`Game.FailedAttempts >= Manager.maxFailedAttempts` (set via `NewManager`,
+`<= 0` disables the whole feature), the game resets in place — same
+`resetLocked` machinery as the dead-end path — with reason
+`AutoResetTooManyFailures`. Below the threshold, the rejection's `Reason`
+text is annotated with the number of attempts remaining (e.g. `"... (còn 2
+lần thử trước khi ván tự động reset)"`), so players see the countdown
+building rather than being surprised by a sudden reset. Applies to both
+languages identically — no language-scoping this time.
+
+This removed the last background poller in `internal/discord` entirely:
+both dead-end (`AutoResetStuck`) and too-many-failures
+(`AutoResetTooManyFailures`) resets are now detected synchronously inside
+the same `Submit` call that triggered them, so `Client.Open`/`Close` no
+longer start or stop any goroutine, and `Client.notifyAutoReset`
+(`internal/discord/autoreset.go`, replacing `forceend.go`) is called
+directly from `onMessageCreate` rather than from a ticker.
+
+Configurable via `MAX_FAILED_ATTEMPTS` (default 10; `0` disables).
 
 ## Open Questions / Future Work (explicitly deferred)
 
