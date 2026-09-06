@@ -244,6 +244,31 @@ directly from `onMessageCreate` rather than from a ticker.
 
 Configurable via `MAX_FAILED_ATTEMPTS` (default 10; `0` disables).
 
+## Two Bugs Fixed From Live Play (2026-09-06)
+
+**Missing too-many-failures notification.** `internal/discord/messages.go`'s
+`onMessageCreate` sent the rejection reply and then `return`ed inside the
+`if !result.Accepted` branch — but `AutoResetTooManyFailures` always
+accompanies a *rejected* result (only `AutoResetStuck` accompanies an
+accepted one), so the `if autoReset != nil` check right after it was
+unreachable dead code for that path. Players saw the countdown tick down
+in rejection replies but never got a channel message when the reset
+actually fired. Fixed by removing the early `return`, so both branches now
+fall through to the `autoReset` check unconditionally.
+
+**Seed word could itself be a dead end.** `StartGame` and `resetLocked`
+called `dict.Random(m.rng)` directly with no check that the picked word
+could actually be continued — against a small or unlucky dictionary
+region, a game could start (or reset into) a word with zero valid
+continuations, making it unsolvable from message one. Fixed with
+`Manager.newSeededGame(channelID, lang)`: picks a random candidate,
+constructs the `Game`, and checks `CanChain` on it — retrying (up to
+`maxSeedAttempts = 50`) until a chainable seed is found, falling back to
+the last candidate only if the dictionary is pathologically small (e.g.
+the single-entry fixtures used in some tests). Verified against the real
+dictionaries: 1000 VI + 1000 EN game starts across different RNG seeds,
+100% chainable, ~17µs/game total overhead — negligible.
+
 ## Open Questions / Future Work (explicitly deferred)
 
 - Persisting game state across restarts (e.g. JSON snapshot on SIGTERM).

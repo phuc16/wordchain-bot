@@ -186,6 +186,77 @@ func TestManager_ResetGame_OtherChannelsUnaffected(t *testing.T) {
 	}
 }
 
+// mixedDeadEndManager builds a Manager whose VI dictionary has a chain of
+// 3 chainable words plus one that is a dead end as a seed ("phì nhiêu" —
+// nothing else starts with "nhiêu"), and similarly for EN ("tiger" — ends
+// in "r", nothing starts with "r"). Used to verify that seeding retries
+// away from a dead-end pick.
+func mixedDeadEndManager(t *testing.T, rngSeed int64) *Manager {
+	t.Helper()
+	dir := t.TempDir()
+
+	viPath := filepath.Join(dir, "vi.txt")
+	if err := os.WriteFile(viPath, []byte("con mèo\nmèo béo\nbéo phì\nphì nhiêu\n"), 0o644); err != nil {
+		t.Fatalf("failed to write vi fixture: %v", err)
+	}
+	enPath := filepath.Join(dir, "en.txt")
+	if err := os.WriteFile(enPath, []byte("apple\nelephant\ntiger\n"), 0o644); err != nil {
+		t.Fatalf("failed to write en fixture: %v", err)
+	}
+
+	viDict, err := dictionary.Load(viPath)
+	if err != nil {
+		t.Fatalf("failed to load vi dict: %v", err)
+	}
+	enDict, err := dictionary.Load(enPath)
+	if err != nil {
+		t.Fatalf("failed to load en dict: %v", err)
+	}
+
+	return NewManager(viDict, enDict, rand.New(rand.NewSource(rngSeed)), 0)
+}
+
+func TestManager_StartGame_SeedIsAlwaysChainable(t *testing.T) {
+	// The user's exact requirement: the very first word a game starts with
+	// must itself be chainable — a game must never start already stuck.
+	for seed := int64(0); seed < 100; seed++ {
+		m := mixedDeadEndManager(t, seed)
+
+		viGame, err := m.StartGame("vi-chan", LanguageVI)
+		if err != nil {
+			t.Fatalf("rng seed %d: unexpected error: %v", seed, err)
+		}
+		if !CanChain(viGame, m.dicts[LanguageVI]) {
+			t.Errorf("rng seed %d: VI seed word %q is not chainable", seed, viGame.Chain[0])
+		}
+
+		enGame, err := m.StartGame("en-chan", LanguageEN)
+		if err != nil {
+			t.Fatalf("rng seed %d: unexpected error: %v", seed, err)
+		}
+		if !CanChain(enGame, m.dicts[LanguageEN]) {
+			t.Errorf("rng seed %d: EN seed word %q is not chainable", seed, enGame.Chain[0])
+		}
+	}
+}
+
+func TestManager_ResetGame_NewSeedIsAlwaysChainable(t *testing.T) {
+	for seed := int64(0); seed < 100; seed++ {
+		m := mixedDeadEndManager(t, seed)
+		if _, err := m.StartGame("chan-1", LanguageVI); err != nil {
+			t.Fatalf("rng seed %d: unexpected error: %v", seed, err)
+		}
+
+		_, newGame, err := m.ResetGame("chan-1")
+		if err != nil {
+			t.Fatalf("rng seed %d: unexpected error: %v", seed, err)
+		}
+		if !CanChain(newGame, m.dicts[LanguageVI]) {
+			t.Errorf("rng seed %d: reset seed word %q is not chainable", seed, newGame.Chain[0])
+		}
+	}
+}
+
 // deadEndManager builds a Manager whose dictionaries have exactly one entry
 // each, so any accepted submission immediately dead-ends (no possible
 // continuation) — used to test the immediate auto-reset-on-submit path.

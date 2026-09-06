@@ -53,13 +53,11 @@ func (m *Manager) StartGame(channelID string, lang Language) (*Game, error) {
 		return nil, ErrGameAlreadyActive
 	}
 
-	dict, ok := m.dicts[lang]
-	if !ok {
+	if _, ok := m.dicts[lang]; !ok {
 		return nil, errors.New("unsupported language")
 	}
 
-	seed := dict.Random(m.rng)
-	game := NewGame(channelID, lang, seed)
+	game := m.newSeededGame(channelID, lang)
 	m.games[channelID] = game
 	return game, nil
 }
@@ -100,11 +98,35 @@ func (m *Manager) ResetGame(channelID string) (Summary, *Game, error) {
 // Callers must hold m.mu.
 func (m *Manager) resetLocked(channelID string, oldGame *Game) (Summary, *Game) {
 	summary := oldGame.Summary()
-	dict := m.dicts[oldGame.Language]
-	seed := dict.Random(m.rng)
-	newGame := NewGame(channelID, oldGame.Language, seed)
+	newGame := m.newSeededGame(channelID, oldGame.Language)
 	m.games[channelID] = newGame
 	return summary, newGame
+}
+
+// maxSeedAttempts bounds how many times newSeededGame will re-roll a
+// candidate seed word before giving up and accepting a possibly-dead-end
+// one. Vanishingly unlikely to be exhausted against any real dictionary of
+// reasonable size — this only exists to guarantee termination against a
+// pathological (e.g. single-entry) dictionary.
+const maxSeedAttempts = 50
+
+// newSeededGame picks a random dictionary entry for lang and builds a
+// fresh Game from it, retrying if the candidate would itself be a dead end
+// (CanChain false — no other dictionary entry could continue it). A game
+// must never start already stuck: the first word is exactly as important
+// to check as every accepted word after it. Falls back to the last
+// candidate if none proved chainable within maxSeedAttempts.
+func (m *Manager) newSeededGame(channelID string, lang Language) *Game {
+	dict := m.dicts[lang]
+	var game *Game
+	for attempt := 0; attempt < maxSeedAttempts; attempt++ {
+		seed := dict.Random(m.rng)
+		game = NewGame(channelID, lang, seed)
+		if CanChain(game, dict) {
+			return game
+		}
+	}
+	return game
 }
 
 // AutoResetReason identifies why a game was automatically reset without an

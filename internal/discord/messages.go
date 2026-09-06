@@ -41,9 +41,11 @@ func (c *Client) onMessageCreate(s *discordgo.Session, m *discordgo.MessageCreat
 		if _, err := s.ChannelMessageSendReply(m.ChannelID, result.Reason, m.Reference()); err != nil {
 			log.Error().Err(err).Str("channel_id", m.ChannelID).Msg("failed to send reply")
 		}
-		return
 	}
 
+	// AutoResetTooManyFailures always accompanies a rejected result, so
+	// this check must not be skipped on rejection — only AutoResetStuck
+	// accompanies an accepted one.
 	if autoReset != nil {
 		c.notifyAutoReset(*autoReset)
 	}
