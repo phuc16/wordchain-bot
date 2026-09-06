@@ -126,6 +126,68 @@ func TestHasContinuationByLetter(t *testing.T) {
 	}
 }
 
+func TestContainsExact(t *testing.T) {
+	path := writeFixture(t, "con mèo", "mèo béo", "ra vẻ")
+	d, err := Load(path)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+
+	cases := map[string]bool{
+		"con mèo": true,
+		"CON MÈO": true,  // still case-insensitive
+		"con meo": false, // diacritics matter for exact matching
+		"ra về":   false, // different tone from "ra vẻ" — must not match
+		"ra vẻ":   true,
+		"con cho": false,
+	}
+	for word, want := range cases {
+		if got := d.ContainsExact(word); got != want {
+			t.Errorf("ContainsExact(%q) = %v, want %v", word, got, want)
+		}
+	}
+}
+
+func TestHasExactContinuationBySyllable(t *testing.T) {
+	path := writeFixture(t, "con mèo", "mèo béo", "mèo hoang")
+	d, err := Load(path)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+
+	if !d.HasExactContinuationBySyllable("mèo", nil) {
+		t.Error("expected a continuation starting with exact \"mèo\"")
+	}
+	if d.HasExactContinuationBySyllable("meo", nil) {
+		t.Error("expected no continuation for \"meo\" (no diacritic) — exact match only")
+	}
+
+	exclude := map[string]struct{}{"mèo béo": {}, "mèo hoang": {}}
+	if d.HasExactContinuationBySyllable("mèo", exclude) {
+		t.Error("expected no continuation once all matching entries are excluded")
+	}
+}
+
+func TestHasExactContinuationByLetter(t *testing.T) {
+	path := writeFixture(t, "apple", "elephant", "egg")
+	d, err := Load(path)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+
+	if !d.HasExactContinuationByLetter('e', nil) {
+		t.Error("expected a continuation starting with 'e'")
+	}
+	if d.HasExactContinuationByLetter('z', nil) {
+		t.Error("expected no continuation for a letter no entry starts with")
+	}
+
+	exclude := map[string]struct{}{"elephant": {}, "egg": {}}
+	if d.HasExactContinuationByLetter('e', exclude) {
+		t.Error("expected no continuation once all matching entries are excluded")
+	}
+}
+
 func TestLoad_RealWordlists(t *testing.T) {
 	for _, path := range []string{"../../data/words_vi.txt", "../../data/words_en.txt"} {
 		d, err := Load(path)

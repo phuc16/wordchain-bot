@@ -18,6 +18,14 @@ type Dictionary struct {
 	lookup           map[string]struct{}
 	bySyllablePrefix map[string][]string // first syllable -> comparable keys (Vietnamese-style multi-syllable entries)
 	byFirstLetter    map[rune][]string   // first rune -> comparable keys (English-style single-token entries)
+
+	// Exact (diacritic-sensitive) counterparts of the three fields above,
+	// used by duel mode's strict comparison. Keyed by
+	// textnorm.NormalizeSpacing(line) — lowercase + trimmed, but
+	// diacritics preserved (unlike the ComparableKey-based fields above).
+	exact                 map[string]struct{}
+	exactBySyllablePrefix map[string][]string
+	exactByFirstLetter    map[rune][]string
 }
 
 // Load reads path (one word/phrase per line, blank lines ignored) and
@@ -31,9 +39,12 @@ func Load(path string) (*Dictionary, error) {
 	defer f.Close()
 
 	d := &Dictionary{
-		lookup:           make(map[string]struct{}),
-		bySyllablePrefix: make(map[string][]string),
-		byFirstLetter:    make(map[rune][]string),
+		lookup:                make(map[string]struct{}),
+		bySyllablePrefix:      make(map[string][]string),
+		byFirstLetter:         make(map[rune][]string),
+		exact:                 make(map[string]struct{}),
+		exactBySyllablePrefix: make(map[string][]string),
+		exactByFirstLetter:    make(map[rune][]string),
 	}
 
 	scanner := bufio.NewScanner(f)
@@ -53,6 +64,16 @@ func Load(path string) (*Dictionary, error) {
 		}
 		if r, ok := textnorm.FirstRune(key); ok {
 			d.byFirstLetter[r] = append(d.byFirstLetter[r], key)
+		}
+
+		exactKey := textnorm.NormalizeSpacing(line)
+		d.exact[exactKey] = struct{}{}
+		if syllables := textnorm.Syllables(exactKey); len(syllables) > 0 {
+			first := syllables[0]
+			d.exactBySyllablePrefix[first] = append(d.exactBySyllablePrefix[first], exactKey)
+		}
+		if r, ok := textnorm.FirstRune(exactKey); ok {
+			d.exactByFirstLetter[r] = append(d.exactByFirstLetter[r], exactKey)
 		}
 	}
 	if err := scanner.Err(); err != nil {
@@ -101,6 +122,39 @@ func (d *Dictionary) HasContinuationBySyllable(syllable string, exclude map[stri
 // may be nil.
 func (d *Dictionary) HasContinuationByLetter(r rune, exclude map[string]struct{}) bool {
 	for _, key := range d.byFirstLetter[r] {
+		if _, used := exclude[key]; !used {
+			return true
+		}
+	}
+	return false
+}
+
+// ContainsExact reports whether word exists in the dictionary with its
+// exact diacritics (case-insensitive, but NOT diacritic-insensitive —
+// unlike Contains). Used by duel mode's strict validation.
+func (d *Dictionary) ContainsExact(word string) bool {
+	_, ok := d.exact[textnorm.NormalizeSpacing(word)]
+	return ok
+}
+
+// HasExactContinuationBySyllable is ContainsExact's counterpart to
+// HasContinuationBySyllable: reports whether at least one entry starts
+// with syllable's EXACT diacritic form and is not present in exclude
+// (exact-key form). exclude may be nil.
+func (d *Dictionary) HasExactContinuationBySyllable(syllable string, exclude map[string]struct{}) bool {
+	for _, key := range d.exactBySyllablePrefix[textnorm.NormalizeSpacing(syllable)] {
+		if _, used := exclude[key]; !used {
+			return true
+		}
+	}
+	return false
+}
+
+// HasExactContinuationByLetter is ContainsExact's counterpart to
+// HasContinuationByLetter: reports whether at least one entry starts with
+// r and is not present in exclude (exact-key form). exclude may be nil.
+func (d *Dictionary) HasExactContinuationByLetter(r rune, exclude map[string]struct{}) bool {
+	for _, key := range d.exactByFirstLetter[r] {
 		if _, used := exclude[key]; !used {
 			return true
 		}
