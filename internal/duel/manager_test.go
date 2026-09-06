@@ -498,3 +498,40 @@ func TestManager_OnDuelTimeout_DoesNotFireAfterAcceptedMove(t *testing.T) {
 		// expected: no callback yet (the new 80ms timer for opponent hasn't elapsed)
 	}
 }
+
+func TestManager_FireTimeout_StaleSequenceIsNoOp(t *testing.T) {
+	m := testManager(t)
+	c, err := m.IssueChallenge("chan-1", "challenger", "opponent", wordchain.LanguageVI)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	d, err := m.Accept(c.ID, "thread-1")
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	staleSeq := d.turnSeq // the sequence armed at Accept time
+
+	// Advance the turn via an accepted move — this arms a NEW timer with a
+	// bumped turnSeq, simulating "a move landed before the old timer's
+	// fire acquired the lock."
+	if _, _, ended, err := m.Submit("thread-1", "challenger", "mèo béo"); err != nil || ended != nil {
+		t.Fatalf("setup: unexpected Submit outcome: ended=%+v err=%v", ended, err)
+	}
+
+	fired := make(chan DuelResult, 1)
+	m.OnDuelTimeout(func(r DuelResult) { fired <- r })
+
+	// Simulate the stale timer's goroutine finally acquiring the lock,
+	// using the OLD sequence number from before the move.
+	m.fireTimeout("thread-1", staleSeq)
+
+	select {
+	case got := <-fired:
+		t.Fatalf("stale timer fire must be a no-op, got callback fired with %+v", got)
+	case <-time.After(50 * time.Millisecond):
+		// expected: no callback
+	}
+	if !m.IsDuelThread("thread-1") {
+		t.Error("duel must still be active — the stale fire must not have ended it")
+	}
+}

@@ -29,7 +29,8 @@ type Duel struct {
 	CurrentTurn   string              // userID
 	Contributions map[string]int      // userID -> words successfully played
 
-	timer *time.Timer // the current turn's timer; managed by *Manager
+	timer   *time.Timer // the current turn's timer; managed by *Manager
+	turnSeq int         // incremented each time a turn timer is (re)armed; lets a stale timer fire recognize a move already advanced the turn and no-op instead of wrongly ending the duel
 }
 
 // NewDuel creates a Duel seeded with seedWord, with challengerID going first.

@@ -223,19 +223,29 @@ func (m *Manager) Accept(id, threadID string) (*Duel, error) {
 // armTurnTimerLocked (re)starts d's turn timer. Callers must hold m.mu and
 // must have already stopped any previous timer on d.
 func (m *Manager) armTurnTimerLocked(d *Duel) {
+	d.turnSeq++
+	seq := d.turnSeq
 	threadID := d.ThreadID
-	d.timer = time.AfterFunc(m.turnTimeout, func() { m.fireTimeout(threadID) })
+	d.timer = time.AfterFunc(m.turnTimeout, func() { m.fireTimeout(threadID, seq) })
 }
 
-func (m *Manager) fireTimeout(threadID string) {
-	result, err := m.TimeoutTurn(threadID)
-
+func (m *Manager) fireTimeout(threadID string, seq int) {
 	m.mu.Lock()
+	d, ok := m.duels[threadID]
+	if !ok || d.turnSeq != seq {
+		// Stale fire: the duel already ended, or a move already advanced
+		// the turn (and armed a new timer) before this fire acquired the
+		// lock. Ignore it.
+		m.mu.Unlock()
+		return
+	}
+	result := d.Result(d.CurrentTurn, "hết giờ")
+	m.endDuelLocked(d)
 	cb := m.onDuelTimeout
 	m.mu.Unlock()
 
-	if err == nil && cb != nil {
-		cb(*result)
+	if cb != nil {
+		cb(result)
 	}
 }
 
