@@ -64,6 +64,9 @@ func (c *Client) Open() error {
 	c.duelManager.OnDuelTimeout(func(r duel.DuelResult) {
 		c.postDuelResult(r)
 	})
+	c.duelManager.OnTurnWarning(func(threadID, userID string) {
+		c.notifyTurnWarning(threadID, userID)
+	})
 
 	return nil
 }

@@ -34,7 +34,8 @@ Bot Discord chơi trò nối từ (tiếng Việt và tiếng Anh).
   chính xác tuyệt đối (không bỏ qua dấu), mỗi người có 30 giây cho mỗi
   lượt. Mỗi lượt được thử tối đa 3 lần — nối sai chỉ trừ một lượt thử
   (đồng hồ 30 giây vẫn tiếp tục chạy, không được cộng thêm giờ), sai đến
-  lần thứ 3 hoặc hết giờ là thua ngay lập tức.
+  lần thứ 3 hoặc hết giờ là thua ngay lập tức. Bot nhắc một lần khi còn 10
+  giây cho lượt đó.
 - Trận đấu kết thúc với một thông báo trong thread: người thắng, lý do
   người thua, toàn bộ chuỗi từ, và tổng số từ. Thread không bị xoá hay
   khoá sau khi trận đấu kết thúc.

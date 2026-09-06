@@ -37,6 +37,7 @@ type Duel struct {
 	Contributions map[string]int      // userID -> words successfully played
 
 	timer         *time.Timer // the current turn's timer; managed by *Manager
+	warningTimer  *time.Timer // fires turnWarningThreshold before the deadline, if armed; managed by *Manager
 	turnSeq       int         // incremented each time a turn timer is (re)armed; lets a stale timer fire recognize a move already advanced the turn and no-op instead of wrongly ending the duel
 	wrongAttempts int         // consecutive rejected submissions by CurrentTurn this turn; reset to 0 whenever a move is accepted (i.e. the turn changes)
 }

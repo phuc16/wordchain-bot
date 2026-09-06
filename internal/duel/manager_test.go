@@ -38,7 +38,7 @@ func testDicts(t *testing.T) (vi, en *dictionary.Dictionary) {
 func testManager(t *testing.T) *Manager {
 	t.Helper()
 	viDict, enDict := testDicts(t)
-	return NewManager(viDict, enDict, rand.New(rand.NewSource(0)), time.Hour, time.Hour) // long timeouts: these tests never wait for a real timer
+	return NewManager(viDict, enDict, rand.New(rand.NewSource(0)), time.Hour, time.Hour, time.Hour) // long timeouts: these tests never wait for a real timer
 }
 
 func TestManager_IssueChallenge(t *testing.T) {
@@ -190,7 +190,7 @@ func TestManager_Peek(t *testing.T) {
 
 func TestManager_OnChallengeExpired_FiresOnRealTimeout(t *testing.T) {
 	viDict, enDict := testDicts(t)
-	m := NewManager(viDict, enDict, rand.New(rand.NewSource(0)), 30*time.Millisecond, time.Hour)
+	m := NewManager(viDict, enDict, rand.New(rand.NewSource(0)), 30*time.Millisecond, time.Hour, time.Hour)
 
 	fired := make(chan *Challenge, 1)
 	m.OnChallengeExpired(func(c *Challenge) { fired <- c })
@@ -217,7 +217,7 @@ func TestManager_OnChallengeExpired_FiresOnRealTimeout(t *testing.T) {
 
 func TestManager_OnChallengeExpired_DoesNotFireAfterDecline(t *testing.T) {
 	viDict, enDict := testDicts(t)
-	m := NewManager(viDict, enDict, rand.New(rand.NewSource(0)), 30*time.Millisecond, time.Hour)
+	m := NewManager(viDict, enDict, rand.New(rand.NewSource(0)), 30*time.Millisecond, time.Hour, time.Hour)
 
 	fired := make(chan *Challenge, 1)
 	m.OnChallengeExpired(func(c *Challenge) { fired <- c })
@@ -294,7 +294,7 @@ func TestManager_Accept_SeedIsAlwaysChainable(t *testing.T) {
 	}
 
 	for seed := int64(0); seed < 100; seed++ {
-		m := NewManager(viDict, enDict, rand.New(rand.NewSource(seed)), time.Hour, time.Hour)
+		m := NewManager(viDict, enDict, rand.New(rand.NewSource(seed)), time.Hour, time.Hour, time.Hour)
 		c, err := m.IssueChallenge("chan-1", "a", "b", wordchain.LanguageVI)
 		if err != nil {
 			t.Fatalf("rng seed %d: unexpected error: %v", seed, err)
@@ -314,7 +314,7 @@ func TestManager_Accept_FirstTurnIsRandomized(t *testing.T) {
 
 	sawChallengerFirst, sawOpponentFirst := false, false
 	for seed := int64(0); seed < 200; seed++ {
-		m := NewManager(viDict, enDict, rand.New(rand.NewSource(seed)), time.Hour, time.Hour)
+		m := NewManager(viDict, enDict, rand.New(rand.NewSource(seed)), time.Hour, time.Hour, time.Hour)
 		c, err := m.IssueChallenge("chan-1", "challenger", "opponent", wordchain.LanguageVI)
 		if err != nil {
 			t.Fatalf("rng seed %d: unexpected error: %v", seed, err)
@@ -493,7 +493,7 @@ func TestManager_TimeoutTurn_NotFound(t *testing.T) {
 
 func TestManager_OnDuelTimeout_FiresOnRealTimeout(t *testing.T) {
 	viDict, enDict := testDicts(t)
-	m := NewManager(viDict, enDict, rand.New(rand.NewSource(0)), time.Hour, 30*time.Millisecond)
+	m := NewManager(viDict, enDict, rand.New(rand.NewSource(0)), time.Hour, 30*time.Millisecond, time.Hour)
 
 	fired := make(chan DuelResult, 1)
 	m.OnDuelTimeout(func(r DuelResult) { fired <- r })
@@ -520,7 +520,7 @@ func TestManager_OnDuelTimeout_FiresOnRealTimeout(t *testing.T) {
 func TestManager_OnDuelTimeout_DoesNotFireAfterAcceptedMove(t *testing.T) {
 	viDict, enDict := testDicts(t)
 	// Short turn timeout, but each accepted move should reset it.
-	m := NewManager(viDict, enDict, rand.New(rand.NewSource(0)), time.Hour, 80*time.Millisecond)
+	m := NewManager(viDict, enDict, rand.New(rand.NewSource(0)), time.Hour, 80*time.Millisecond, time.Hour)
 
 	fired := make(chan DuelResult, 1)
 	m.OnDuelTimeout(func(r DuelResult) { fired <- r })
@@ -549,6 +549,120 @@ func TestManager_OnDuelTimeout_DoesNotFireAfterAcceptedMove(t *testing.T) {
 	}
 }
 
+func TestManager_OnTurnWarning_FiresBeforeTimeout(t *testing.T) {
+	viDict, enDict := testDicts(t)
+	m := NewManager(viDict, enDict, rand.New(rand.NewSource(0)), time.Hour, 100*time.Millisecond, 40*time.Millisecond)
+
+	warned := make(chan struct {
+		threadID, userID string
+	}, 1)
+	m.OnTurnWarning(func(threadID, userID string) {
+		warned <- struct{ threadID, userID string }{threadID, userID}
+	})
+	timedOut := make(chan DuelResult, 1)
+	m.OnDuelTimeout(func(r DuelResult) { timedOut <- r })
+
+	c, err := m.IssueChallenge("chan-1", "challenger", "opponent", wordchain.LanguageVI)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	d, err := m.Accept(c.ID, "thread-1")
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+
+	select {
+	case got := <-warned:
+		if got.threadID != "thread-1" {
+			t.Errorf("threadID = %q, want %q", got.threadID, "thread-1")
+		}
+		if got.userID != d.CurrentTurn {
+			t.Errorf("userID = %q, want %q (the current player)", got.userID, d.CurrentTurn)
+		}
+	case <-time.After(time.Second):
+		t.Fatal("timed out waiting for OnTurnWarning callback")
+	}
+
+	// The warning must fire strictly before the timeout, not instead of it.
+	select {
+	case <-timedOut:
+	case <-time.After(time.Second):
+		t.Fatal("timed out waiting for the turn to still time out after the warning")
+	}
+}
+
+func TestManager_OnTurnWarning_SkippedWhenTurnTimeoutTooShort(t *testing.T) {
+	// turnTimeout <= turnWarningThreshold: no meaningful "time remaining"
+	// to warn about, so no warning timer should ever be armed.
+	viDict, enDict := testDicts(t)
+	m := NewManager(viDict, enDict, rand.New(rand.NewSource(0)), time.Hour, 30*time.Millisecond, 10*time.Second)
+
+	warned := make(chan struct{}, 1)
+	m.OnTurnWarning(func(threadID, userID string) { warned <- struct{}{} })
+
+	c, err := m.IssueChallenge("chan-1", "challenger", "opponent", wordchain.LanguageVI)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if _, err := m.Accept(c.ID, "thread-1"); err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+
+	select {
+	case <-warned:
+		t.Fatal("OnTurnWarning must not fire when turnTimeout <= turnWarningThreshold")
+	case <-time.After(100 * time.Millisecond):
+		// expected: no callback (the 30ms turn timeout has already
+		// elapsed by now with no warning ever armed)
+	}
+}
+
+func TestManager_OnTurnWarning_DoesNotFireAfterAcceptedMoveBeforeThreshold(t *testing.T) {
+	// If the turn is won before the warning mark, the stale warning timer
+	// (already scheduled at Accept time) must not fire. Timeline (t=0 at
+	// Accept, turnTimeout=200ms, threshold=80ms so warnings fire 120ms
+	// after they're armed): the OLD warning (armed at Accept) would fire
+	// at t=120ms if left running. The move lands at t=60ms, well before
+	// that, and arms a NEW warning that fires at t=60+120=180ms. The
+	// observation window below (t=60ms..150ms) sits strictly after the
+	// old deadline and strictly before the new one.
+	viDict, enDict := testDicts(t)
+	m := NewManager(viDict, enDict, rand.New(rand.NewSource(0)), time.Hour, 200*time.Millisecond, 80*time.Millisecond)
+
+	warned := make(chan struct{}, 1)
+	m.OnTurnWarning(func(threadID, userID string) { warned <- struct{}{} })
+
+	c, err := m.IssueChallenge("chan-1", "challenger", "opponent", wordchain.LanguageEN)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	d, err := m.Accept(c.ID, "thread-1")
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+
+	// The fixture chains apple->elephant->tiger; pick whichever move is
+	// valid from whatever seed word actually got picked.
+	next := "elephant"
+	if d.Chain[0] == "elephant" {
+		next = "tiger"
+	}
+
+	time.Sleep(60 * time.Millisecond)
+	if result, _, ended, err := m.Submit("thread-1", d.CurrentTurn, next); err != nil || ended != nil || !result.Accepted {
+		t.Fatalf("setup: unexpected Submit outcome: result=%+v ended=%+v err=%v", result, ended, err)
+	}
+
+	select {
+	case <-warned:
+		t.Fatal("stale warning timer from the first turn must not fire after the turn already advanced")
+	case <-time.After(90 * time.Millisecond):
+		// expected: neither the stale old-turn warning (due at t=120ms,
+		// already passed) nor the legitimate new-turn warning (due at
+		// t=180ms, not yet reached) has fired.
+	}
+}
+
 func TestManager_Submit_RetryDoesNotResetTimer(t *testing.T) {
 	// A wrong-but-retriable guess must not push the turn deadline back —
 	// only an accepted move rearms the timer. Timeline (t=0 at Accept):
@@ -556,7 +670,7 @@ func TestManager_Submit_RetryDoesNotResetTimer(t *testing.T) {
 	// retry would instead fire at t=40ms(submit)+150ms=190ms. The two
 	// select windows below straddle that 40ms gap.
 	viDict, enDict := testDicts(t)
-	m := NewManager(viDict, enDict, rand.New(rand.NewSource(0)), time.Hour, 150*time.Millisecond)
+	m := NewManager(viDict, enDict, rand.New(rand.NewSource(0)), time.Hour, 150*time.Millisecond, time.Hour)
 
 	fired := make(chan DuelResult, 1)
 	m.OnDuelTimeout(func(r DuelResult) { fired <- r })

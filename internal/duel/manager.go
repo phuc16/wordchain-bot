@@ -45,22 +45,28 @@ type Manager struct {
 	duels       map[string]*Duel      // keyed by ThreadID
 	busyPlayers map[string]string     // userID -> Challenge.ID or ThreadID they're tied up in
 
-	dicts            map[wordchain.Language]*dictionary.Dictionary
-	rng              *rand.Rand
-	challengeTimeout time.Duration
-	turnTimeout      time.Duration
-	nextChallengeID  int
+	dicts                map[wordchain.Language]*dictionary.Dictionary
+	rng                  *rand.Rand
+	challengeTimeout     time.Duration
+	turnTimeout          time.Duration
+	turnWarningThreshold time.Duration
+	nextChallengeID      int
 
 	onChallengeExpired func(*Challenge)
 	onDuelTimeout      func(DuelResult)
+	onTurnWarning      func(threadID, userID string)
 }
 
 // NewManager creates a Manager backed by the given per-language
 // dictionaries. challengeTimeout is how long an opponent has to
 // accept/decline; turnTimeout is how long each player has per turn once a
 // duel starts (60s and 30s respectively in production; tests may use
-// shorter or longer durations as needed).
-func NewManager(viDict, enDict *dictionary.Dictionary, rng *rand.Rand, challengeTimeout, turnTimeout time.Duration) *Manager {
+// shorter or longer durations as needed). turnWarningThreshold is how much
+// time must remain in a turn for a single "time's running out" reminder to
+// fire (10s in production, i.e. at the 20s mark of a 30s turn); a
+// turnTimeout at or below this threshold skips the warning entirely — see
+// armTurnTimerLocked.
+func NewManager(viDict, enDict *dictionary.Dictionary, rng *rand.Rand, challengeTimeout, turnTimeout, turnWarningThreshold time.Duration) *Manager {
 	return &Manager{
 		challenges:  make(map[string]*Challenge),
 		duels:       make(map[string]*Duel),
@@ -69,9 +75,10 @@ func NewManager(viDict, enDict *dictionary.Dictionary, rng *rand.Rand, challenge
 			wordchain.LanguageVI: viDict,
 			wordchain.LanguageEN: enDict,
 		},
-		rng:              rng,
-		challengeTimeout: challengeTimeout,
-		turnTimeout:      turnTimeout,
+		rng:                  rng,
+		challengeTimeout:     challengeTimeout,
+		turnTimeout:          turnTimeout,
+		turnWarningThreshold: turnWarningThreshold,
 	}
 }
 
@@ -92,6 +99,17 @@ func (m *Manager) OnDuelTimeout(fn func(DuelResult)) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	m.onDuelTimeout = fn
+}
+
+// OnTurnWarning registers the callback invoked once per turn, turnWarningThreshold
+// before that turn's deadline, as a reminder that time is running out (real
+// timer firing only — never for a turn that ends, one way or another,
+// before reaching the threshold). Only one callback is kept; call again to
+// replace it.
+func (m *Manager) OnTurnWarning(fn func(threadID, userID string)) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.onTurnWarning = fn
 }
 
 // IssueChallenge validates and registers a new pending Challenge, starting
@@ -225,13 +243,40 @@ func (m *Manager) Accept(id, threadID string) (*Duel, error) {
 	return d, nil
 }
 
-// armTurnTimerLocked (re)starts d's turn timer. Callers must hold m.mu and
-// must have already stopped any previous timer on d.
+// armTurnTimerLocked (re)starts d's turn timer, plus a one-shot warning
+// timer at turnWarningThreshold before the deadline (skipped if
+// m.turnTimeout is too short for that to be meaningful). Callers must
+// hold m.mu and must have already stopped any previous timer(s) on d.
 func (m *Manager) armTurnTimerLocked(d *Duel) {
 	d.turnSeq++
 	seq := d.turnSeq
 	threadID := d.ThreadID
 	d.timer = time.AfterFunc(m.turnTimeout, func() { m.fireTimeout(threadID, seq) })
+
+	d.warningTimer = nil
+	if m.turnTimeout > m.turnWarningThreshold {
+		d.warningTimer = time.AfterFunc(m.turnTimeout-m.turnWarningThreshold, func() { m.fireWarning(threadID, seq) })
+	}
+}
+
+// fireWarning delivers the "time's running out" reminder for the turn
+// identified by (threadID, seq), unless it's stale — the duel has since
+// ended, or a move already advanced the turn (arming a new seq) before
+// this fire acquired the lock.
+func (m *Manager) fireWarning(threadID string, seq int) {
+	m.mu.Lock()
+	d, ok := m.duels[threadID]
+	if !ok || d.turnSeq != seq {
+		m.mu.Unlock()
+		return
+	}
+	userID := d.CurrentTurn
+	cb := m.onTurnWarning
+	m.mu.Unlock()
+
+	if cb != nil {
+		cb(threadID, userID)
+	}
 }
 
 func (m *Manager) fireTimeout(threadID string, seq int) {
@@ -314,17 +359,23 @@ func (m *Manager) Submit(threadID, userID, raw string) (result SubmitResult, isM
 
 	if result.Accepted {
 		d.timer.Stop()
+		if d.warningTimer != nil {
+			d.warningTimer.Stop()
+		}
 		m.armTurnTimerLocked(d)
 		return result, true, nil, nil
 	}
 
 	if !result.Ended {
-		// Retry allowed: the existing timer keeps counting down toward
-		// the same deadline, untouched.
+		// Retry allowed: the existing timer (and warning timer, if any)
+		// keeps counting down toward the same deadline, untouched.
 		return result, true, nil, nil
 	}
 
 	d.timer.Stop()
+	if d.warningTimer != nil {
+		d.warningTimer.Stop()
+	}
 	r := d.Result(userID, result.Reason)
 	m.endDuelLocked(d)
 	return result, true, &r, nil

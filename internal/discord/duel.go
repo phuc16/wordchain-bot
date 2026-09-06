@@ -202,6 +202,16 @@ func (c *Client) notifyChallengeExpired(ch *duel.Challenge) {
 	}
 }
 
+// notifyTurnWarning posts a one-time reminder in the duel thread when the
+// current player's turn is running low on time (wired in Open, via
+// OnTurnWarning).
+func (c *Client) notifyTurnWarning(threadID, userID string) {
+	content := fmt.Sprintf("⏰ <@%s> còn 10 giây để nối từ!", userID)
+	if _, err := c.session.ChannelMessageSend(threadID, content); err != nil {
+		log.Error().Err(err).Str("channel_id", threadID).Msg("failed to send duel turn-warning notification")
+	}
+}
+
 // postDuelResult announces a duel's outcome in its thread. Used both when
 // a losing move ends the duel (Task 6) and when a turn timer expires
 // (wired in Open, via OnDuelTimeout).

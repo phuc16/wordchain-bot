@@ -43,7 +43,7 @@ func main() {
 	manager := wordchain.NewManager(viDict, enDict, rng, cfg.MaxFailedAttempts)
 
 	duelRng := rand.New(rand.NewSource(time.Now().UnixNano()))
-	duelManager := duel.NewManager(viDict, enDict, duelRng, 60*time.Second, 30*time.Second)
+	duelManager := duel.NewManager(viDict, enDict, duelRng, 60*time.Second, 30*time.Second, 10*time.Second)
 
 	client, err := discord.NewClient(cfg.DiscordToken, cfg.DiscordGuildID, manager, duelManager)
 	if err != nil {

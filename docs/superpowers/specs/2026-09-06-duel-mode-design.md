@@ -287,12 +287,25 @@ counter to 0 for the next player's turn.
   a loss-by-timeout, confirm the thread is left open and untouched
   afterward.
 
+## Turn Warning
+
+10 seconds before a turn's 30s clock runs out, the bot posts a single
+reminder in the thread ("⏰ <@player> còn 10 giây để nối từ!") naming
+whoever's turn it is. This is a one-shot warning, not a live-updating
+countdown — chosen to avoid the API load of editing a message every
+second over a 30s window. Implemented as a second `time.AfterFunc` per
+turn (`Duel.warningTimer`, `Manager.turnWarningThreshold`), guarded by the
+same `turnSeq` staleness check as the main turn timer so a superseded
+warning (turn already won) never fires. `Manager.turnWarningThreshold` is
+configurable (10s in production); a `turnTimeout` at or below the
+threshold skips arming a warning entirely.
+
 ## Open Questions / Future Work (explicitly deferred)
 
 - Rematch button on the result message.
 - Duel history/leaderboard.
-- Spectator-visible turn countdown (e.g. a live-updating "⏳ 12s left"
-  message) — v1 only reveals the timeout when it actually fires.
+- A live-updating countdown display was considered and rejected in favor
+  of the one-shot warning above (see "Turn Warning").
 
 ## Implementation-Time Deviations
 
