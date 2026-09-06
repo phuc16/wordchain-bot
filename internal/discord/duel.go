@@ -101,10 +101,10 @@ func (c *Client) onDuelButtonClick(s *discordgo.Session, i *discordgo.Interactio
 	data := i.MessageComponentData()
 
 	switch {
-	case len(data.CustomID) > len(duelAcceptPrefix) && data.CustomID[:len(duelAcceptPrefix)] == duelAcceptPrefix:
-		c.handleDuelAccept(s, i, data.CustomID[len(duelAcceptPrefix):])
-	case len(data.CustomID) > len(duelDeclinePrefix) && data.CustomID[:len(duelDeclinePrefix)] == duelDeclinePrefix:
-		c.handleDuelDecline(s, i, data.CustomID[len(duelDeclinePrefix):])
+	case strings.HasPrefix(data.CustomID, duelAcceptPrefix) && len(data.CustomID) > len(duelAcceptPrefix):
+		c.handleDuelAccept(s, i, strings.TrimPrefix(data.CustomID, duelAcceptPrefix))
+	case strings.HasPrefix(data.CustomID, duelDeclinePrefix) && len(data.CustomID) > len(duelDeclinePrefix):
+		c.handleDuelDecline(s, i, strings.TrimPrefix(data.CustomID, duelDeclinePrefix))
 	}
 }
 
@@ -124,6 +124,7 @@ func (c *Client) handleDuelAccept(s *discordgo.Session, i *discordgo.Interaction
 	thread, err := s.MessageThreadStart(i.ChannelID, i.Message.ID, "Đấu nối từ", threadArchiveMinutes)
 	if err != nil {
 		log.Error().Err(err).Str("channel_id", i.ChannelID).Msg("failed to create duel thread")
+		_ = c.duelManager.Decline(challengeID)
 		respondEphemeral(s, i, "❌ Không thể tạo thread cho trận đấu.")
 		return
 	}
@@ -214,14 +215,11 @@ func (c *Client) postDuelResult(r duel.DuelResult) {
 }
 
 func joinChain(chain []string) string {
-	result := ""
-	for i, word := range chain {
-		if i > 0 {
-			result += " → "
-		}
-		result += word
+	display := chain
+	if len(display) > 15 {
+		display = append([]string{"…"}, display[len(display)-15:]...)
 	}
-	return result
+	return strings.Join(display, " → ")
 }
 
 func (c *Client) onDuelMessageCreate(s *discordgo.Session, m *discordgo.MessageCreate) {

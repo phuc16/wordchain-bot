@@ -38,7 +38,7 @@ func NewDuel(threadID string, lang wordchain.Language, challengerID, opponentID,
 	return &Duel{
 		ThreadID:      threadID,
 		Language:      lang,
-		Chain:         []string{seedWord},
+		Chain:         []string{textnorm.NormalizeSpacing(seedWord)},
 		used:          map[string]struct{}{textnorm.NormalizeSpacing(seedWord): {}},
 		Players:       [2]string{challengerID, opponentID},
 		CurrentTurn:   challengerID,
@@ -101,15 +101,15 @@ func Submit(d *Duel, dict *dictionary.Dictionary, userID, raw string) (result Su
 			return SubmitResult{Accepted: false, Reason: reason}, true
 		}
 	default:
-		return SubmitResult{Accepted: false, Reason: "❌ Ngôn ngữ ván đấu không hợp lệ."}, true
+		return SubmitResult{Accepted: false, Reason: "ngôn ngữ ván đấu không hợp lệ"}, true
 	}
 
 	if _, used := d.used[trimmed]; used {
-		return SubmitResult{Accepted: false, Reason: "❌ Từ này đã được dùng trong trận này rồi."}, true
+		return SubmitResult{Accepted: false, Reason: "từ này đã được dùng trong trận này rồi"}, true
 	}
 
 	if !dict.ContainsExact(trimmed) {
-		return SubmitResult{Accepted: false, Reason: "❌ Không tìm thấy từ này trong từ điển."}, true
+		return SubmitResult{Accepted: false, Reason: "không tìm thấy từ này trong từ điển"}, true
 	}
 
 	d.Chain = append(d.Chain, trimmed)
@@ -123,13 +123,13 @@ func Submit(d *Duel, dict *dictionary.Dictionary, userID, raw string) (result Su
 func validateVIChainExact(prev, candidate string) (reason string, ok bool) {
 	newSyllables := textnorm.Syllables(candidate)
 	if len(newSyllables) != 2 {
-		return "❌ Từ phải gồm đúng 2 âm tiết.", false
+		return "từ phải gồm đúng 2 âm tiết", false
 	}
 
 	prevSyllables := textnorm.Syllables(prev)
 	expected := prevSyllables[len(prevSyllables)-1]
 	if newSyllables[0] != expected {
-		return fmt.Sprintf("❌ Từ phải bắt đầu bằng \"%s\" (chính xác cả dấu).", expected), false
+		return fmt.Sprintf("từ phải bắt đầu bằng \"%s\" (chính xác cả dấu)", expected), false
 	}
 
 	return "", true
@@ -137,13 +137,13 @@ func validateVIChainExact(prev, candidate string) (reason string, ok bool) {
 
 func validateENChainExact(prev, candidate string) (reason string, ok bool) {
 	if !isASCII(candidate) {
-		return "❌ Từ tiếng Anh không được chứa dấu.", false
+		return "từ tiếng Anh không được chứa dấu", false
 	}
 
 	prevLast, _ := textnorm.LastRune(prev)
 	newFirst, _ := textnorm.FirstRune(candidate)
 	if newFirst != prevLast {
-		return fmt.Sprintf("❌ Từ phải bắt đầu bằng chữ \"%c\".", prevLast), false
+		return fmt.Sprintf("từ phải bắt đầu bằng chữ \"%c\"", prevLast), false
 	}
 
 	return "", true
