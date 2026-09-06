@@ -298,3 +298,13 @@ play.
   time a turn timer is (re)armed; the timer's fire handler checks the
   sequence under the lock and no-ops if it's stale. No design-level
   change — this is an internal correctness fix within `Manager`.
+- The final whole-branch review noted two small UX deltas from the
+  spec's exact wording, both judged acceptable rather than fixed: (1) a
+  losing move now gets a ❌ reaction before the result message posts
+  (the spec's text implied no reaction on a loss) — kept because it
+  gives the losing player immediate feedback rather than a silent pause
+  before the result arrives; (2) the "already busy" rejection message is
+  generic ("một trong hai người…") rather than naming which specific
+  player is busy — kept because naming the busy player risks leaking
+  who's mid-duel-with-whom to an unrelated challenger, which the generic
+  wording avoids.
