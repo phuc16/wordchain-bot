@@ -43,6 +43,29 @@ var wordchainCommand = &discordgo.ApplicationCommand{
 			Name:        "reset",
 			Description: "Kết thúc ván hiện tại và bắt đầu ván mới cùng ngôn ngữ",
 		},
+		{
+			Type:        discordgo.ApplicationCommandOptionSubCommand,
+			Name:        "duel",
+			Description: "Thách đấu 1-1 với người chơi khác",
+			Options: []*discordgo.ApplicationCommandOption{
+				{
+					Type:        discordgo.ApplicationCommandOptionUser,
+					Name:        "opponent",
+					Description: "Người bạn muốn thách đấu",
+					Required:    true,
+				},
+				{
+					Type:        discordgo.ApplicationCommandOptionString,
+					Name:        "language",
+					Description: "Ngôn ngữ: vi hoặc en",
+					Required:    true,
+					Choices: []*discordgo.ApplicationCommandOptionChoice{
+						{Name: "Tiếng Việt", Value: string(wordchain.LanguageVI)},
+						{Name: "English", Value: string(wordchain.LanguageEN)},
+					},
+				},
+			},
+		},
 	},
 }
 
@@ -62,6 +85,8 @@ func (c *Client) onInteractionCreate(s *discordgo.Session, i *discordgo.Interact
 		c.handleStop(s, i)
 	case "reset":
 		c.handleReset(s, i)
+	case "duel":
+		c.handleDuelChallenge(s, i, data.Options[0])
 	}
 }
 

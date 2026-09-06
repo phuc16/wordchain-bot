@@ -5,15 +5,17 @@ import (
 
 	"github.com/bwmarrin/discordgo"
 
+	"github.com/phuc16/wordchain-bot/internal/duel"
 	"github.com/phuc16/wordchain-bot/internal/wordchain"
 )
 
 // Client wraps a discordgo session and wires it to a wordchain.Manager.
 type Client struct {
-	session *discordgo.Session
-	guildID string
-	manager *wordchain.Manager
-	command *discordgo.ApplicationCommand
+	session     *discordgo.Session
+	guildID     string
+	manager     *wordchain.Manager
+	duelManager *duel.Manager
+	command     *discordgo.ApplicationCommand
 }
 
 // NewClient creates a Client and registers its event handlers. It does not
@@ -21,7 +23,7 @@ type Client struct {
 // Auto-resets (dead-end chains and too-many-failed-attempts, see
 // wordchain.Manager.Submit) are detected synchronously on the triggering
 // submission — there is no background polling in this package.
-func NewClient(token, guildID string, manager *wordchain.Manager) (*Client, error) {
+func NewClient(token, guildID string, manager *wordchain.Manager, duelManager *duel.Manager) (*Client, error) {
 	session, err := discordgo.New("Bot " + token)
 	if err != nil {
 		return nil, fmt.Errorf("create discordgo session: %w", err)
@@ -29,12 +31,15 @@ func NewClient(token, guildID string, manager *wordchain.Manager) (*Client, erro
 	session.Identify.Intents = discordgo.IntentsGuildMessages | discordgo.IntentMessageContent
 
 	c := &Client{
-		session: session,
-		guildID: guildID,
-		manager: manager,
+		session:     session,
+		guildID:     guildID,
+		manager:     manager,
+		duelManager: duelManager,
 	}
 	session.AddHandler(c.onInteractionCreate)
 	session.AddHandler(c.onMessageCreate)
+	session.AddHandler(c.onDuelButtonClick)
+	session.AddHandler(c.onDuelMessageCreate)
 
 	return c, nil
 }
@@ -52,6 +57,13 @@ func (c *Client) Open() error {
 		return fmt.Errorf("register wordchain command: %w", err)
 	}
 	c.command = cmd
+
+	c.duelManager.OnChallengeExpired(func(ch *duel.Challenge) {
+		c.notifyChallengeExpired(ch)
+	})
+	c.duelManager.OnDuelTimeout(func(r duel.DuelResult) {
+		c.postDuelResult(r)
+	})
 
 	return nil
 }

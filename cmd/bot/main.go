@@ -13,6 +13,7 @@ import (
 	"github.com/phuc16/wordchain-bot/internal/config"
 	"github.com/phuc16/wordchain-bot/internal/dictionary"
 	"github.com/phuc16/wordchain-bot/internal/discord"
+	"github.com/phuc16/wordchain-bot/internal/duel"
 	"github.com/phuc16/wordchain-bot/internal/wordchain"
 )
 
@@ -41,7 +42,10 @@ func main() {
 	rng := rand.New(rand.NewSource(time.Now().UnixNano()))
 	manager := wordchain.NewManager(viDict, enDict, rng, cfg.MaxFailedAttempts)
 
-	client, err := discord.NewClient(cfg.DiscordToken, cfg.DiscordGuildID, manager)
+	duelRng := rand.New(rand.NewSource(time.Now().UnixNano()))
+	duelManager := duel.NewManager(viDict, enDict, duelRng, 60*time.Second, 30*time.Second)
+
+	client, err := discord.NewClient(cfg.DiscordToken, cfg.DiscordGuildID, manager, duelManager)
 	if err != nil {
 		log.Fatal().Err(err).Msg("failed to create discord client")
 	}

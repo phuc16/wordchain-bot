@@ -1,0 +1,228 @@
+// internal/discord/duel.go
+package discord
+
+import (
+	"errors"
+	"fmt"
+
+	"github.com/bwmarrin/discordgo"
+	"github.com/rs/zerolog/log"
+
+	"github.com/phuc16/wordchain-bot/internal/duel"
+	"github.com/phuc16/wordchain-bot/internal/wordchain"
+)
+
+const (
+	duelAcceptPrefix  = "duel_accept:"
+	duelDeclinePrefix = "duel_decline:"
+	// threadArchiveMinutes is the longest available auto-archive window
+	// (7 days) — chosen so the thread stays active through typical
+	// follow-up chatting; the bot never explicitly archives, locks, or
+	// deletes it itself either way.
+	threadArchiveMinutes = 10080
+)
+
+// interactionUserID returns the ID of whoever triggered i, whether invoked
+// in a guild (Member set) or a DM (User set) — this bot only operates in
+// guilds in practice, but checking both is cheap and avoids a nil panic.
+func interactionUserID(i *discordgo.Interaction) string {
+	if i.Member != nil && i.Member.User != nil {
+		return i.Member.User.ID
+	}
+	if i.User != nil {
+		return i.User.ID
+	}
+	return ""
+}
+
+func (c *Client) handleDuelChallenge(s *discordgo.Session, i *discordgo.InteractionCreate, sub *discordgo.ApplicationCommandInteractionDataOption) {
+	if len(sub.Options) < 2 {
+		respond(s, i, "❌ Thiếu tham số.")
+		return
+	}
+
+	opponent := sub.Options[0].UserValue(s)
+	lang := wordchain.Language(sub.Options[1].StringValue())
+	challengerID := interactionUserID(i.Interaction)
+
+	if opponent.Bot {
+		respond(s, i, "❌ Không thể thách đấu bot.")
+		return
+	}
+	if opponent.ID == challengerID {
+		respond(s, i, "❌ Không thể tự thách đấu chính mình.")
+		return
+	}
+
+	ch, err := c.duelManager.IssueChallenge(i.ChannelID, challengerID, opponent.ID, lang)
+	if err != nil {
+		respond(s, i, "❌ "+challengeErrorMessage(err))
+		return
+	}
+
+	content := fmt.Sprintf(
+		"⚔️ <@%s> đã thách đấu <@%s> (ngôn ngữ: %s)! <@%s> có 60 giây để chấp nhận.",
+		challengerID, opponent.ID, langLabel(lang), opponent.ID,
+	)
+	if err := s.InteractionRespond(i.Interaction, &discordgo.InteractionResponse{
+		Type: discordgo.InteractionResponseChannelMessageWithSource,
+		Data: &discordgo.InteractionResponseData{
+			Content: content,
+			Components: []discordgo.MessageComponent{
+				discordgo.ActionsRow{
+					Components: []discordgo.MessageComponent{
+						discordgo.Button{Label: "Chấp nhận", Style: discordgo.SuccessButton, CustomID: duelAcceptPrefix + ch.ID},
+						discordgo.Button{Label: "Từ chối", Style: discordgo.DangerButton, CustomID: duelDeclinePrefix + ch.ID},
+					},
+				},
+			},
+		},
+	}); err != nil {
+		log.Error().Err(err).Str("channel_id", i.ChannelID).Msg("failed to send duel challenge message")
+	}
+}
+
+func challengeErrorMessage(err error) string {
+	switch {
+	case errors.Is(err, duel.ErrSelfChallenge):
+		return "Không thể tự thách đấu chính mình."
+	case errors.Is(err, duel.ErrAlreadyBusy):
+		return "Một trong hai người đang có thách đấu hoặc trận đấu khác chưa kết thúc."
+	default:
+		return "Đã có lỗi xảy ra, vui lòng thử lại."
+	}
+}
+
+func (c *Client) onDuelButtonClick(s *discordgo.Session, i *discordgo.InteractionCreate) {
+	if i.Type != discordgo.InteractionMessageComponent {
+		return
+	}
+	data := i.MessageComponentData()
+
+	switch {
+	case len(data.CustomID) > len(duelAcceptPrefix) && data.CustomID[:len(duelAcceptPrefix)] == duelAcceptPrefix:
+		c.handleDuelAccept(s, i, data.CustomID[len(duelAcceptPrefix):])
+	case len(data.CustomID) > len(duelDeclinePrefix) && data.CustomID[:len(duelDeclinePrefix)] == duelDeclinePrefix:
+		c.handleDuelDecline(s, i, data.CustomID[len(duelDeclinePrefix):])
+	}
+}
+
+func (c *Client) handleDuelAccept(s *discordgo.Session, i *discordgo.InteractionCreate, challengeID string) {
+	clickerID := interactionUserID(i.Interaction)
+
+	ch, ok := c.duelManager.Peek(challengeID)
+	if !ok {
+		respondEphemeral(s, i, "❌ Thách đấu này đã hết hạn hoặc đã được xử lý.")
+		return
+	}
+	if ch.OpponentID != clickerID {
+		respondEphemeral(s, i, "❌ Lời thách đấu này không dành cho bạn.")
+		return
+	}
+
+	thread, err := s.MessageThreadStart(i.ChannelID, i.Message.ID, "Đấu nối từ", threadArchiveMinutes)
+	if err != nil {
+		log.Error().Err(err).Str("channel_id", i.ChannelID).Msg("failed to create duel thread")
+		respondEphemeral(s, i, "❌ Không thể tạo thread cho trận đấu.")
+		return
+	}
+
+	d, err := c.duelManager.Accept(challengeID, thread.ID)
+	if err != nil {
+		respondEphemeral(s, i, "❌ Thách đấu này đã hết hạn hoặc đã được xử lý.")
+		return
+	}
+
+	if err := s.InteractionRespond(i.Interaction, &discordgo.InteractionResponse{
+		Type: discordgo.InteractionResponseUpdateMessage,
+		Data: &discordgo.InteractionResponseData{
+			Content:    fmt.Sprintf("✅ Đã chấp nhận! Trận đấu diễn ra tại <#%s>.", thread.ID),
+			Components: []discordgo.MessageComponent{},
+		},
+	}); err != nil {
+		log.Error().Err(err).Str("channel_id", i.ChannelID).Msg("failed to update duel challenge message")
+	}
+
+	if _, err := s.ChannelMessageSend(thread.ID, fmt.Sprintf(
+		"⚔️ Trận đấu bắt đầu! Từ đầu tiên: **%s**\nLượt của <@%s>.",
+		d.Chain[0], d.CurrentTurn,
+	)); err != nil {
+		log.Error().Err(err).Str("channel_id", thread.ID).Msg("failed to post duel start message")
+	}
+}
+
+func (c *Client) handleDuelDecline(s *discordgo.Session, i *discordgo.InteractionCreate, challengeID string) {
+	clickerID := interactionUserID(i.Interaction)
+
+	ch, ok := c.duelManager.Peek(challengeID)
+	if !ok {
+		respondEphemeral(s, i, "❌ Thách đấu này đã hết hạn hoặc đã được xử lý.")
+		return
+	}
+	if ch.OpponentID != clickerID {
+		respondEphemeral(s, i, "❌ Lời thách đấu này không dành cho bạn.")
+		return
+	}
+
+	if err := c.duelManager.Decline(challengeID); err != nil {
+		respondEphemeral(s, i, "❌ Thách đấu này đã hết hạn hoặc đã được xử lý.")
+		return
+	}
+
+	if err := s.InteractionRespond(i.Interaction, &discordgo.InteractionResponse{
+		Type: discordgo.InteractionResponseUpdateMessage,
+		Data: &discordgo.InteractionResponseData{
+			Content:    fmt.Sprintf("❌ <@%s> đã từ chối thách đấu.", clickerID),
+			Components: []discordgo.MessageComponent{},
+		},
+	}); err != nil {
+		log.Error().Err(err).Str("channel_id", i.ChannelID).Msg("failed to update duel challenge message")
+	}
+}
+
+func respondEphemeral(s *discordgo.Session, i *discordgo.InteractionCreate, content string) {
+	if err := s.InteractionRespond(i.Interaction, &discordgo.InteractionResponse{
+		Type: discordgo.InteractionResponseChannelMessageWithSource,
+		Data: &discordgo.InteractionResponseData{
+			Content: content,
+			Flags:   discordgo.MessageFlagsEphemeral,
+		},
+	}); err != nil {
+		log.Error().Err(err).Str("channel_id", i.ChannelID).Msg("failed to send ephemeral duel response")
+	}
+}
+
+func (c *Client) notifyChallengeExpired(ch *duel.Challenge) {
+	content := fmt.Sprintf("⌛ Thách đấu giữa <@%s> và <@%s> đã hết hạn.", ch.ChallengerID, ch.OpponentID)
+	if _, err := c.session.ChannelMessageSend(ch.ChannelID, content); err != nil {
+		log.Error().Err(err).Str("channel_id", ch.ChannelID).Msg("failed to send challenge-expired notification")
+	}
+}
+
+// postDuelResult announces a duel's outcome in its thread. Used both when
+// a losing move ends the duel (Task 6) and when a turn timer expires
+// (wired in Open, via OnDuelTimeout).
+func (c *Client) postDuelResult(r duel.DuelResult) {
+	content := fmt.Sprintf(
+		"🏆 <@%s> thắng!\nLý do: <@%s> %s.\nChuỗi: %s\nSố từ: %d",
+		r.WinnerID, r.LoserID, r.Reason, joinChain(r.Chain), r.WordCount,
+	)
+	if _, err := c.session.ChannelMessageSend(r.ThreadID, content); err != nil {
+		log.Error().Err(err).Str("channel_id", r.ThreadID).Msg("failed to post duel result")
+	}
+}
+
+func joinChain(chain []string) string {
+	result := ""
+	for i, word := range chain {
+		if i > 0 {
+			result += " → "
+		}
+		result += word
+	}
+	return result
+}
+
+// onDuelMessageCreate is completed in Task 6 — this stub keeps Task 5's
+// build green on its own.
+func (c *Client) onDuelMessageCreate(s *discordgo.Session, m *discordgo.MessageCreate) {}
