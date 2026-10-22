@@ -16,6 +16,7 @@ type Client struct {
 	manager     *wordchain.Manager
 	duelManager *duel.Manager
 	command     *discordgo.ApplicationCommand
+	authors     authorFilter
 }
 
 // NewClient creates a Client and registers its event handlers. It does not
@@ -23,7 +24,7 @@ type Client struct {
 // Auto-resets (dead-end chains and too-many-failed-attempts, see
 // wordchain.Manager.Submit) are detected synchronously on the triggering
 // submission — there is no background polling in this package.
-func NewClient(token, guildID string, manager *wordchain.Manager, duelManager *duel.Manager) (*Client, error) {
+func NewClient(token, guildID string, allowedBotIDs []string, manager *wordchain.Manager, duelManager *duel.Manager) (*Client, error) {
 	session, err := discordgo.New("Bot " + token)
 	if err != nil {
 		return nil, fmt.Errorf("create discordgo session: %w", err)
@@ -35,6 +36,7 @@ func NewClient(token, guildID string, manager *wordchain.Manager, duelManager *d
 		guildID:     guildID,
 		manager:     manager,
 		duelManager: duelManager,
+		authors:     newAuthorFilter(allowedBotIDs),
 	}
 	session.AddHandler(c.onInteractionCreate)
 	session.AddHandler(c.onMessageCreate)

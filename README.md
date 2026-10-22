@@ -22,6 +22,13 @@ Bot Discord chơi trò nối từ (tiếng Việt và tiếng Anh).
   khi đạt ngưỡng), bot sẽ báo còn bao nhiêu lần thử nữa. Một từ được chấp
   nhận sẽ đặt lại bộ đếm về 0. Áp dụng cho cả tiếng Việt và tiếng Anh. Đặt
   `MAX_FAILED_ATTEMPTS=0` để tắt.
+- Cho phép bot khác chơi: mặc định bot bỏ qua mọi tin nhắn do bot khác gửi.
+  Đặt `ALLOWED_BOT_IDS` trong `.env` là danh sách ID bot (ngăn cách bằng dấu
+  phẩy, ví dụ `ALLOWED_BOT_IDS=1249619368174948443,1333391121912430592`) để
+  tin nhắn của các bot đó được tính là lượt chơi như người thường. ID không
+  hợp lệ sẽ làm bot báo lỗi ngay khi khởi động. Bot không bao giờ phản ứng
+  với tin nhắn của chính mình, kể cả khi ID của nó nằm trong danh sách, và
+  thread đấu 1-1 vẫn chỉ nhận tin nhắn từ người thật.
 
 ## Chế độ đấu 1-1 (Duel)
 

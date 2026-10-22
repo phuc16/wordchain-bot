@@ -11,7 +11,7 @@ import (
 )
 
 func (c *Client) onMessageCreate(s *discordgo.Session, m *discordgo.MessageCreate) {
-	if m.Author.Bot {
+	if c.authors.ignore(m.Author, selfID(s)) {
 		return
 	}
 	if strings.TrimSpace(m.Content) == "" {

@@ -15,6 +15,7 @@ type Config struct {
 	VIWordlistPath    string
 	ENWordlistPath    string
 	MaxFailedAttempts int // 0 disables; consecutive rejections since the last accepted word before auto-reset
+	AllowedBotIDs     []string
 }
 
 // LoadFromEnv reads configuration from environment variables. DISCORD_TOKEN
@@ -25,6 +26,11 @@ func LoadFromEnv() (Config, error) {
 		return Config{}, fmt.Errorf("DISCORD_TOKEN is required")
 	}
 
+	allowedBots, err := ParseIDList(os.Getenv("ALLOWED_BOT_IDS"))
+	if err != nil {
+		return Config{}, fmt.Errorf("ALLOWED_BOT_IDS: %w", err)
+	}
+
 	return Config{
 		DiscordToken:      token,
 		DiscordGuildID:    os.Getenv("DISCORD_GUILD_ID"),
@@ -32,6 +38,7 @@ func LoadFromEnv() (Config, error) {
 		VIWordlistPath:    envOrDefault("VI_WORDLIST_PATH", "data/words_vi.txt"),
 		ENWordlistPath:    envOrDefault("EN_WORDLIST_PATH", "data/words_en.txt"),
 		MaxFailedAttempts: envIntOrDefault("MAX_FAILED_ATTEMPTS", 10),
+		AllowedBotIDs:     allowedBots,
 	}, nil
 }
 

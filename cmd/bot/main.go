@@ -45,7 +45,7 @@ func main() {
 	duelRng := rand.New(rand.NewSource(time.Now().UnixNano()))
 	duelManager := duel.NewManager(viDict, enDict, duelRng, 60*time.Second, 30*time.Second, 10*time.Second)
 
-	client, err := discord.NewClient(cfg.DiscordToken, cfg.DiscordGuildID, manager, duelManager)
+	client, err := discord.NewClient(cfg.DiscordToken, cfg.DiscordGuildID, cfg.AllowedBotIDs, manager, duelManager)
 	if err != nil {
 		log.Fatal().Err(err).Msg("failed to create discord client")
 	}
