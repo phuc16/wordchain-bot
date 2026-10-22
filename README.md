@@ -1,86 +1,88 @@
 # Word Chain Discord Bot
 
-Bot Discord chơi trò nối từ (tiếng Việt và tiếng Anh).
+**English** | [Tiếng Việt](README.vi.md)
 
-## Tính năng
+A Discord bot for playing word chain (Vietnamese and English).
 
-- `/wordchain start language:<vi|en>` — Bắt đầu ván nối từ mới trong kênh này.
-- `/wordchain stop` — Kết thúc ván, hiển thị tóm tắt (số từ đã nối, số người chơi).
-- `/wordchain reset` — Kết thúc ván hiện tại và bắt đầu ngay ván mới cùng
-  ngôn ngữ (tương đương `stop` rồi `start` lại cùng `language`).
-- Chơi tự do: khi ván đang diễn ra, chỉ cần nhắn tin bình thường trong kênh —
-  bot sẽ thả ✅/❌ và giải thích lý do nếu từ không hợp lệ.
-- Tự động reset khi bí từ: ngay khi một từ được chấp nhận, bot kiểm tra
-  luôn — nếu không còn từ nào trong từ điển có thể nối tiếp (đã dùng hết
-  hoặc không tồn tại), ván hiện tại kết thúc và một ván mới cùng ngôn ngữ
-  bắt đầu ngay lập tức, kèm thông báo trong kênh. Áp dụng cho cả tiếng
-  Việt và tiếng Anh, không cần chờ.
-- Tự động reset khi mọi người bí (không tìm ra từ để nối): nếu có
-  `MAX_FAILED_ATTEMPTS` (mặc định 10) lần thử liên tiếp đều bị từ chối kể
-  từ từ đúng gần nhất — kể cả khi cùng một người thử lại nhiều lần — ván
-  tự kết thúc và bắt đầu ván mới cùng ngôn ngữ. Mỗi lần bị từ chối (trước
-  khi đạt ngưỡng), bot sẽ báo còn bao nhiêu lần thử nữa. Một từ được chấp
-  nhận sẽ đặt lại bộ đếm về 0. Áp dụng cho cả tiếng Việt và tiếng Anh. Đặt
-  `MAX_FAILED_ATTEMPTS=0` để tắt.
-- Cho phép bot khác chơi: mặc định bot bỏ qua mọi tin nhắn do bot khác gửi.
-  Đặt `ALLOWED_BOT_IDS` trong `.env` là danh sách ID bot (ngăn cách bằng dấu
-  phẩy, ví dụ `ALLOWED_BOT_IDS=1249619368174948443,1333391121912430592`) để
-  tin nhắn của các bot đó được tính là lượt chơi như người thường. ID không
-  hợp lệ sẽ làm bot báo lỗi ngay khi khởi động. Bot không bao giờ phản ứng
-  với tin nhắn của chính mình, kể cả khi ID của nó nằm trong danh sách, và
-  thread đấu 1-1 vẫn chỉ nhận tin nhắn từ người thật.
+## Features
 
-## Chế độ đấu 1-1 (Duel)
+- `/wordchain start language:<vi|en>`: start a new game in this channel.
+- `/wordchain stop`: end the game and show a summary (words chained, players).
+- `/wordchain reset`: end the current game and immediately start a new one in
+  the same language (equivalent to `stop` then `start` with the same `language`).
+- Free play: while a game is running, just type in the channel. The bot reacts
+  with ✅/❌ and explains why if a word is rejected.
+- Auto-reset on dead end: as soon as a word is accepted, the bot checks the
+  dictionary. If no unused word can continue the chain, the game ends and a new
+  one in the same language starts immediately, with an announcement in the
+  channel. Works for both Vietnamese and English.
+- Auto-reset when everyone is stuck: after `MAX_FAILED_ATTEMPTS` (default 10)
+  consecutive rejected submissions since the last accepted word (even if the
+  same person keeps retrying), the game ends and a new one in the same language
+  starts. Each rejection below the threshold reports how many attempts are
+  left, and an accepted word resets the counter to 0. Works for both languages.
+  Set `MAX_FAILED_ATTEMPTS=0` to disable.
+- Letting other bots play: by default the bot ignores every message sent by
+  other bots. Set `ALLOWED_BOT_IDS` in `.env` to a comma-separated list of bot
+  IDs (for example `ALLOWED_BOT_IDS=1249619368174948443,1333391121912430592`)
+  and their messages count as normal moves. An invalid ID makes the bot fail
+  at startup. The bot never reacts to its own messages, even if its own ID is
+  in the list, and duel threads only accept messages from humans.
 
-- `/wordchain duel opponent:<user> language:<vi|en>` — thách đấu 1-1 với
-  người chơi khác. Đối thủ có 60 giây để bấm "Chấp nhận" hoặc "Từ chối".
-- Khi chấp nhận, bot tạo một thread riêng cho trận đấu. Bot chọn ngẫu
-  nhiên một từ đầu tiên (luôn đảm bảo có thể nối tiếp được) và bốc thăm
-  ngẫu nhiên ai đi trước, sau đó luân phiên.
-- **Luật đấu 1-1 nghiêm ngặt hơn chế độ thường**: dấu tiếng Việt phải
-  chính xác tuyệt đối (không bỏ qua dấu), mỗi người có 30 giây cho mỗi
-  lượt. Mỗi lượt được thử tối đa 3 lần — nối sai chỉ trừ một lượt thử
-  (đồng hồ 30 giây vẫn tiếp tục chạy, không được cộng thêm giờ), sai đến
-  lần thứ 3 hoặc hết giờ là thua ngay lập tức. Bot nhắc một lần khi còn 10
-  giây cho lượt đó.
-- Trận đấu kết thúc với một thông báo trong thread: người thắng, lý do
-  người thua, toàn bộ chuỗi từ, và tổng số từ. Thread không bị xoá hay
-  khoá sau khi trận đấu kết thúc.
-- Mỗi người chỉ có thể tham gia một thách đấu/trận đấu tại một thời điểm.
+## Duel mode (1v1)
 
-## Luật chơi
+- `/wordchain duel opponent:<user> language:<vi|en>`: challenge another player
+  to a 1v1 match. The opponent has 60 seconds to press "Accept" or "Decline".
+- On accept, the bot creates a dedicated thread for the match. It picks a
+  random first word (always one that can be continued) and randomly decides who
+  goes first, then players alternate.
+- **Duel rules are stricter than normal mode**: Vietnamese diacritics must be
+  exact (no accent-insensitive matching) and each player has 30 seconds per
+  turn. Each turn allows up to 3 attempts: a wrong word costs one attempt (the
+  30-second clock keeps running and is not extended), and a third wrong attempt
+  or a timeout loses the match immediately. The bot warns once when 10 seconds
+  remain on a turn.
+- The match ends with an announcement in the thread: the winner, why the loser
+  lost, the full word chain, and the total word count. The thread is not
+  deleted or locked afterwards.
+- Each player can be in only one challenge or match at a time.
 
-- **Tiếng Việt**: mỗi từ gồm đúng 2 âm tiết; âm tiết đầu của từ mới phải
-  trùng với âm tiết cuối của từ trước đó (vd: `con mèo` → `mèo béo`).
-- **English**: chữ cái đầu của từ mới phải trùng với chữ cái cuối của từ
-  trước đó (e.g. `apple` → `elephant`). Từ tiếng Anh không được chứa dấu —
-  tiếng Việt có dấu (vd: `Tày`) luôn bị từ chối trong ván English, kể cả
-  khi bỏ dấu trùng với một từ tiếng Anh có thật.
-- Từ đã dùng trong ván không được dùng lại.
-- Người chơi không được nối 2 lần liên tiếp — phải có người khác nối giữa
-  chừng.
-- Từ phải có trong từ điển đã nạp (`data/words_vi.txt` / `data/words_en.txt`).
+## Rules
+
+- **Vietnamese**: each word has exactly 2 syllables; the first syllable of the
+  new word must equal the last syllable of the previous word (for example
+  `con mèo` → `mèo béo`).
+- **English**: the first letter of the new word must equal the last letter of
+  the previous word (for example `apple` → `elephant`). English words must not
+  contain diacritics. Vietnamese words with diacritics (for example `Tày`) are
+  always rejected in an English game, even if the accent-stripped form matches
+  a real English word.
+- A word already used in the game cannot be used again.
+- A player cannot play twice in a row; someone else must play in between.
+- The word must exist in the loaded dictionary (`data/words_vi.txt` /
+  `data/words_en.txt`).
 
 ## Setup
 
-### Yêu cầu
+### Requirements
 
 - Go 1.23+
-- Discord Bot Token (bật **Message Content Intent** trong Developer Portal)
+- A Discord bot token (enable **Message Content Intent** in the Developer
+  Portal)
 
-### Cấu hình
+### Configure
 
 ```bash
 cp .env.example .env
 ```
 
-Điền `DISCORD_TOKEN` (bắt buộc). Điền `DISCORD_GUILD_ID` nếu muốn slash
-command đăng ký ngay lập tức cho 1 server thay vì đợi global propagation
-(có thể mất tới 1 giờ).
+Set `DISCORD_TOKEN` (required). Set `DISCORD_GUILD_ID` if you want slash
+commands registered instantly for one server instead of waiting for global
+propagation (which can take up to an hour).
 
-Xem toàn bộ biến môi trường trong `.env.example`.
+See `.env.example` for all environment variables.
 
-### Chạy
+### Run
 
 **Development:**
 
@@ -88,7 +90,7 @@ Xem toàn bộ biến môi trường trong `.env.example`.
 go run ./cmd/bot
 ```
 
-**Build binary:**
+**Build a binary:**
 
 ```bash
 make build
@@ -102,64 +104,65 @@ make docker
 docker run --env-file .env wordchain-bot
 ```
 
-**Docker Compose (deploy lên server):**
+**Docker Compose (deploy to a server):**
 
-`docker-compose.prod.yml` deploy một image đã build sẵn từ registry — không
-build tại chỗ, host chỉ cần Docker + file này + `.env`.
+`docker-compose.prod.yml` deploys a prebuilt image from a registry. It does not
+build on the host, which only needs Docker, this file, and `.env`.
 
 ```bash
-cp .env.example .env   # điền DISCORD_TOKEN (và DISCORD_GUILD_ID nếu cần)
+cp .env.example .env   # set DISCORD_TOKEN (and DISCORD_GUILD_ID if needed)
 docker compose -f docker-compose.prod.yml pull
 docker compose -f docker-compose.prod.yml up -d
 ```
 
-Để publish image mới từ máy dev:
+To publish a new image from your dev machine:
 
 ```bash
 docker build -t phuc16/wordchain-bot:latest .
 docker push phuc16/wordchain-bot:latest
 ```
 
-**Build từ máy Apple Silicon (arm64) để deploy lên server amd64:**
+**Building on Apple Silicon (arm64) for an amd64 server:**
 
-`docker buildx build --platform linux/amd64` chạy toàn bộ build (kể cả
-`go mod download`) qua QEMU giả lập — việc này bị crash gần như chắc chắn
-(Go runtime segfault khi resolve DNS trong môi trường giả lập, không phải
-lỗi code). Dùng target Make riêng để tránh giả lập hoàn toàn: compile
-native trên máy host (Go cross-compile không cần QEMU) rồi chỉ đóng gói
-binary đã build sẵn vào image bằng `Dockerfile.crossbuild`:
+`docker buildx build --platform linux/amd64` runs the whole build (including
+`go mod download`) under QEMU emulation, which almost always crashes (the Go
+runtime segfaults resolving DNS under emulation; it is not a bug in this code).
+Use the dedicated Make target to avoid emulation entirely: it compiles natively
+on the host (Go cross-compiles without QEMU) and only packages the prebuilt
+binary into an image with `Dockerfile.crossbuild`:
 
 ```bash
 make docker-push-amd64
-# hoặc chỉ định image/tag khác:
+# or pick a different image/tag:
 make docker-push-amd64 IMAGE=phuc16/wordchain-bot TAG=20260902-abc1234
 ```
 
-`IMAGE_TAG` ghim phiên bản (mặc định `latest`) — nên dùng tag cố định (ngày
-hoặc git sha) ở production thay vì `latest`, vì không biết build nào đang
-chạy và `pull` có thể âm thầm đổi code đang chạy khi restart.
+`TAG` pins the version (default `latest`). Use a fixed tag (date or git sha) in
+production instead of `latest`; otherwise you cannot tell which build is
+running, and a `pull` can silently change the running code on restart.
 
-## Cấu trúc project
+## Project structure
 
 ```
 .
 ├── cmd/bot/              # Entry point
 ├── internal/
-│   ├── config/           # Cấu hình từ biến môi trường
-│   ├── textnorm/         # Chuẩn hoá/so khớp chuỗi (bỏ dấu, tách âm tiết)
-│   ├── dictionary/       # Nạp và tra cứu từ điển VI/EN
-│   ├── wordchain/        # Logic game (state + luật chơi), không phụ thuộc Discord
-│   └── discord/          # Slash command + xử lý tin nhắn
-└── data/                 # Từ điển VI/EN (mỗi dòng 1 từ)
+│   ├── config/           # Configuration from environment variables
+│   ├── textnorm/         # String normalization/matching (accent stripping, syllable splitting)
+│   ├── dictionary/       # Loading and lookup of the VI/EN dictionaries
+│   ├── wordchain/        # Game logic (state + rules), independent of Discord
+│   ├── duel/             # 1v1 duel logic (turns, timers, attempts), independent of Discord
+│   └── discord/          # Slash commands and message handling
+└── data/                 # VI/EN dictionaries (one word per line)
 ```
 
-## Giới hạn hiện tại (v1)
+## Current limitations
 
-- Trạng thái ván chơi chỉ lưu trong bộ nhớ — restart bot sẽ làm mất ván
-  đang diễn ra.
-- Chưa có điểm số/leaderboard lâu dài.
-- Chưa hỗ trợ chế độ chơi theo lượt nghiêm ngặt (hiện tại là chơi tự do,
-  ai cũng có thể nối bất cứ lúc nào).
-- Từ điển tiếng Việt (xem `data/SOURCES.md`) là tổng hợp nhiều từ điển gốc,
-  không phải kho ngữ liệu đầy đủ — một số cụm từ ghép hợp lý về ngữ nghĩa
-  nhưng không phải mục từ điển chuẩn (vd: "xát muối") có thể bị từ chối.
+- Game state is kept in memory only; restarting the bot loses running games.
+- No persistent scores or leaderboard.
+- Normal mode is free play (anyone can play at any time); strict turn order
+  exists only in duel mode.
+- The Vietnamese dictionary (see `data/SOURCES.md`) merges several source
+  dictionaries and is not a complete corpus. Some compounds that are
+  semantically reasonable but not standard dictionary entries (for example
+  "xát muối") may be rejected.
